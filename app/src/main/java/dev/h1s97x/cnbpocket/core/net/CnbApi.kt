@@ -1,0 +1,149 @@
+package dev.h1s97x.cnbpocket.core.net
+
+import dev.h1s97x.cnbpocket.data.model.BuildLogsResult
+import dev.h1s97x.cnbpocket.data.model.BuildStageResult
+import dev.h1s97x.cnbpocket.data.model.BuildStatusResult
+import dev.h1s97x.cnbpocket.data.model.CnbUser
+import dev.h1s97x.cnbpocket.data.model.Issue
+import dev.h1s97x.cnbpocket.data.model.IssueComment
+import dev.h1s97x.cnbpocket.data.model.PullFile
+import dev.h1s97x.cnbpocket.data.model.PullRequest
+import dev.h1s97x.cnbpocket.data.model.RankLanguageList
+import dev.h1s97x.cnbpocket.data.model.RankResult
+import dev.h1s97x.cnbpocket.data.model.RepoCard
+import dev.h1s97x.cnbpocket.data.model.RepoEvent
+import dev.h1s97x.cnbpocket.data.model.TokenInfo
+import retrofit2.http.GET
+import retrofit2.http.Path
+import retrofit2.http.Query
+
+/**
+ * M0 + M1 用到的端点，手写即可。
+ *
+ * 全量 273 个 operation 不要手抄：`https://api.cnb.cool/swagger.json` 可直接用
+ * openapi-generator 生成，命令见 README。写入操作变多后再换成生成物。
+ */
+interface CnbApi {
+
+    @GET("user")
+    suspend fun currentUser(): CnbUser
+
+    @GET("user/token/introspect")
+    suspend fun tokenInfo(): TokenInfo
+
+    /** 分页统一是 `page` + `page_size`（后端 clamp 到 10..100），没有 cursor。 */
+    @GET("user/repos")
+    suspend fun myRepos(
+        @Query("page") page: Int = 1,
+        @Query("page_size") pageSize: Int = 30,
+        @Query("search") search: String? = null,
+        @Query("role") role: String = "Owner",
+        @Query("order_by") orderBy: String = "last_updated_at",
+        @Query("desc") desc: Boolean = true,
+    ): List<RepoCard>
+
+    @GET("user/stared-repos")
+    suspend fun starredRepos(
+        @Query("page") page: Int = 1,
+        @Query("page_size") pageSize: Int = 30,
+    ): List<RepoCard>
+
+    @GET("ranks/repo/daily")
+    suspend fun rankDaily(
+        @Query("topN") topN: Int = 30,
+        @Query("language") language: String? = null,
+    ): RankResult
+
+    @GET("ranks/repo/weekly")
+    suspend fun rankWeekly(
+        @Query("topN") topN: Int = 30,
+        @Query("language") language: String? = null,
+    ): RankResult
+
+    @GET("ranks/repo/language-list")
+    suspend fun rankLanguages(
+        @Query("rankType") rankType: String = "daily",
+    ): RankLanguageList
+
+    @GET("{repo}")
+    suspend fun repository(@Path("repo", encoded = true) repo: String): RepoCard
+
+    @GET("{repo}/-/issues")
+    suspend fun issues(
+        @Path("repo", encoded = true) repo: String,
+        @Query("page") page: Int = 1,
+        @Query("page_size") pageSize: Int = 30,
+        @Query("state") state: String? = null,
+        @Query("order_by") orderBy: String = "-updated_at",
+    ): List<Issue>
+
+    @GET("{repo}/-/issues/{number}")
+    suspend fun issue(
+        @Path("repo", encoded = true) repo: String,
+        @Path("number") number: String,
+    ): Issue
+
+    @GET("{repo}/-/issues/{number}/comments")
+    suspend fun issueComments(
+        @Path("repo", encoded = true) repo: String,
+        @Path("number") number: String,
+        @Query("page") page: Int = 1,
+        @Query("page_size") pageSize: Int = 30,
+    ): List<IssueComment>
+
+    @GET("{repo}/-/pulls")
+    suspend fun pulls(
+        @Path("repo", encoded = true) repo: String,
+        @Query("page") page: Int = 1,
+        @Query("page_size") pageSize: Int = 30,
+        @Query("state") state: String? = null,
+        @Query("order_by") orderBy: String = "-updated_at",
+    ): List<PullRequest>
+
+    @GET("{repo}/-/pulls/{number}")
+    suspend fun pull(
+        @Path("repo", encoded = true) repo: String,
+        @Path("number") number: String,
+    ): PullRequest
+
+    @GET("{repo}/-/pulls/{number}/files")
+    suspend fun pullFiles(
+        @Path("repo", encoded = true) repo: String,
+        @Path("number") number: String,
+    ): List<PullFile>
+
+    @GET("{repo}/-/pulls/{number}/comments")
+    suspend fun pullComments(
+        @Path("repo", encoded = true) repo: String,
+        @Path("number") number: String,
+        @Query("page") page: Int = 1,
+        @Query("page_size") pageSize: Int = 30,
+    ): List<IssueComment>
+
+    @GET("{repo}/-/build/logs")
+    suspend fun buildHistory(
+        @Path("repo", encoded = true) repo: String,
+        @Query("page") page: Int = 1,
+        @Query("page_size") pageSize: Int = 30,
+    ): BuildLogsResult
+
+    @GET("{repo}/-/build/status/{sn}")
+    suspend fun buildStatus(
+        @Path("repo", encoded = true) repo: String,
+        @Path("sn") sn: String,
+    ): BuildStatusResult
+
+    @GET("{repo}/-/build/logs/stage/{sn}/{pipelineId}/{stageId}")
+    suspend fun stageLog(
+        @Path("repo", encoded = true) repo: String,
+        @Path("sn") sn: String,
+        @Path("pipelineId") pipelineId: String,
+        @Path("stageId") stageId: String,
+    ): BuildStageResult
+
+    @GET("events/{repo}/-/{date}")
+    suspend fun events(
+        @Path("repo", encoded = true) repo: String,
+        @Path("date") date: String,
+    ): List<RepoEvent>
+}
