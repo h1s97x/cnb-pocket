@@ -39,8 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import dev.h1s97x.cnbpocket.core.store.ActivityReadStore
-import dev.h1s97x.cnbpocket.core.store.SettingsStore
+import dev.h1s97x.cnbpocket.core.session.CnbSession
 import dev.h1s97x.cnbpocket.data.model.EventTargetKind
 import dev.h1s97x.cnbpocket.data.model.RepoEvent
 import dev.h1s97x.cnbpocket.data.model.target
@@ -57,14 +56,13 @@ import java.time.format.DateTimeFormatter
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ActivityScreen(
+    session: CnbSession,
     activity: ActivityRepository,
-    reads: ActivityReadStore,
-    settings: SettingsStore,
     onBack: () -> Unit,
     onOpenRepo: (String) -> Unit,
     onOpenWork: (String, WorkType, String) -> Unit,
     viewModel: ActivityViewModel = viewModel(factory = viewModelFactory {
-        initializer { ActivityViewModel(activity, reads, settings) }
+        initializer { ActivityViewModel(session, activity) }
     }),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()

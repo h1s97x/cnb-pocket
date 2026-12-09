@@ -2,17 +2,18 @@ package dev.h1s97x.cnbpocket.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.h1s97x.cnbpocket.core.session.CnbSession
 import dev.h1s97x.cnbpocket.data.model.CnbUser
 import dev.h1s97x.cnbpocket.data.model.RankResult
 import dev.h1s97x.cnbpocket.data.model.RepoCard
 import dev.h1s97x.cnbpocket.data.repo.AuthRepository
 import dev.h1s97x.cnbpocket.data.repo.FeedRepository
+import dev.h1s97x.cnbpocket.ui.RequestExecutor
 import dev.h1s97x.cnbpocket.ui.UiState
 import dev.h1s97x.cnbpocket.ui.toUiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 enum class HomeTab { MINE, RANK }
 
@@ -25,23 +26,27 @@ data class HomeUiState(
 )
 
 class HomeViewModel(
+    private val session: CnbSession,
     private val auth: AuthRepository,
     private val feed: FeedRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(HomeUiState())
     val state = _state.asStateFlow()
+    private val accountRequests = RequestExecutor(viewModelScope)
+    private val repoRequests = RequestExecutor(viewModelScope)
+    private val rankRequests = RequestExecutor(viewModelScope)
 
     init {
         loadAccount()
         loadRepos()
     }
 
-    /** 顶部标题显示当前账号，读不到也不影响列表浏览。 */
     private fun loadAccount() {
-        viewModelScope.launch {
-            _state.update { it.copy(account = auth.currentUser().getOrNull()) }
-        }
+        accountRequests.execute(
+            block = { auth.currentUser().getOrThrow() },
+            onResult = { result -> _state.update { it.copy(account = result.getOrNull()) } },
+        )
     }
 
     fun selectTab(tab: HomeTab) {
@@ -55,26 +60,25 @@ class HomeViewModel(
     }
 
     fun refresh() {
+        loadAccount()
         loadRepos()
         if (_state.value.tab == HomeTab.RANK) loadRank()
     }
 
     private fun loadRepos() {
         _state.update { it.copy(repos = UiState.Loading) }
-        viewModelScope.launch {
-            _state.update {
-                it.copy(repos = runCatching { feed.myRepos() }.toUiState())
-            }
-        }
+        repoRequests.execute(
+            block = { feed.myRepos(session) },
+            onResult = { result -> _state.update { it.copy(repos = result.toUiState()) } },
+        )
     }
 
     private fun loadRank() {
         val period = _state.value.period
         _state.update { it.copy(ranks = UiState.Loading) }
-        viewModelScope.launch {
-            _state.update {
-                it.copy(ranks = runCatching { feed.rank(period) }.toUiState())
-            }
-        }
+        rankRequests.execute(
+            block = { feed.rank(session, period) },
+            onResult = { result -> _state.update { it.copy(ranks = result.toUiState()) } },
+        )
     }
 }

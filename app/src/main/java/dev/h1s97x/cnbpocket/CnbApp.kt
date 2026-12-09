@@ -2,12 +2,15 @@ package dev.h1s97x.cnbpocket
 
 import android.app.Application
 import dev.h1s97x.cnbpocket.core.net.CnbClientFactory
+import dev.h1s97x.cnbpocket.core.oauth.OAuthClient
+import dev.h1s97x.cnbpocket.core.session.SessionManager
 import dev.h1s97x.cnbpocket.core.store.ActivityReadStore
 import dev.h1s97x.cnbpocket.core.store.SecureTokenStore
 import dev.h1s97x.cnbpocket.core.store.SettingsStore
 import dev.h1s97x.cnbpocket.data.repo.ActivityRepository
 import dev.h1s97x.cnbpocket.data.repo.AuthRepository
 import dev.h1s97x.cnbpocket.data.repo.FeedRepository
+import dev.h1s97x.cnbpocket.data.repo.ReleaseAssetDownloader
 import dev.h1s97x.cnbpocket.data.repo.RepoRepository
 
 class CnbApp : Application() {
@@ -28,12 +31,14 @@ class CnbApp : Application() {
 class AppContainer(app: Application) {
     val settings = SettingsStore(app)
     private val tokens = SecureTokenStore(app)
-    private val clients = CnbClientFactory(app, tokens)
+    val sessions = SessionManager(settings, tokens)
+    private val oauth = OAuthClient()
+    private val clients = CnbClientFactory(app, tokens, sessions, oauth)
     private val readStore = ActivityReadStore(app)
 
-    val auth = AuthRepository(settings, tokens, clients)
-    val feed = FeedRepository(settings, clients)
-    val repos = RepoRepository(settings, clients)
-    val activity = ActivityRepository(settings, clients)
-    val activityReads = readStore
+    val auth = AuthRepository(settings, tokens, sessions, clients, oauth)
+    val feed = FeedRepository(clients)
+    val repos = RepoRepository(clients)
+    val releaseDownloads = ReleaseAssetDownloader(app, clients)
+    val activity = ActivityRepository(clients, readStore)
 }

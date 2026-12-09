@@ -2,7 +2,7 @@
 
 CNB（cnb.cool）的第三方安卓客户端。参考 GitHub 移动端的信息架构，做成「自己的仓库 + 社区热榜 + Issue/PR + 流水线」的手机端入口。
 
-**当前状态：M0 骨架、M1 只读功能与 M1.5 动态页已写完，debug、release（R8）构建、8 个单元测试与 `lintDebug` 均通过。** 已接入仓库详情、Issue/评论、PR/diff、构建历史与阶段日志；动态页按小时聚合最近活跃仓库的 Issue/PR/评论/评审事件，并保存本地已读状态。尚未完成模拟器/真机界面验证，也未使用真实令牌验证接口。debug APK 约 16 MB，未签名的 release APK 约 2 MB。
+**当前状态：M0 骨架、M1 只读功能、M1.5 动态页与 M4 的 Releases 只读功能已写完；浏览器 OAuth 已接入，手动访问令牌保留为高级备用。会话所有权、请求取消与最新请求优先已统一；debug、release（R8）构建、27 个单元测试与 `lintDebug` 均通过。** 已接入仓库详情、Issue/评论、PR/diff、构建历史与阶段日志、Releases 与附件下载；动态页按小时聚合最近活跃仓库的 Issue/PR/评论/评审事件，并保存本地已读状态。OAuth 端到端仍需 CNB 审核登记的 Client ID；模拟器/真机界面验证尚未完成。手动令牌已在真机上发现并修复仓库时间解析、路径编码、榜单参数与权限提示问题，但修复后的界面尚未重新走查。debug APK 约 16 MB，未签名的 release APK 约 4 MB。
 
 ---
 
@@ -15,24 +15,29 @@ app/src/main/java/dev/h1s97x/cnbpocket/
 ├── core/
 │   ├── CnbHost.kt              实例地址（公有云 / 企业私有化），base url 可配置
 │   ├── json/CnbJson.kt         kotlinx-serialization 配置（忽略未知字段）
-│   ├── net/CnbApi.kt           M0 + M1 + M1.5 用到的 19 个端点
-│   ├── net/CnbClientFactory.kt 按实例缓存 Retrofit + OkHttp 磁盘缓存
+│   ├── net/CnbApi.kt           手写的 OpenAPI 端点
+│   ├── net/CnbClientFactory.kt 按实例 + 会话代次缓存 Retrofit，退出/切换时回收旧客户端
 │   ├── net/AuthInterceptor.kt  每次请求实时读令牌注入 Bearer
+│   ├── net/OAuthAuthenticator.kt 401 时刷新 OAuth 令牌并重试一次
+│   ├── oauth/                  浏览器授权、回调校验、刷新与撤销
+│   ├── session/                SessionManager：当前实例、会话代次与失效
 │   ├── net/ApiCall.kt          cnbCall：切 IO 线程 + HTTP 错误翻译
 │   ├── net/CnbException.kt     面向用户可行动的异常（带 trace_id / 缺失 scope）
 │   └── store/                  SettingsStore / SecureTokenStore / ActivityReadStore
 ├── data/
-│   ├── model/                  Api / User / RepoCard / WorkItem / Build / RepoEvent
-│   └── repo/                   Auth / Feed / Repo / Activity Repository
+│   ├── model/                  Api / User / RepoCard / WorkItem / Build / Release / RepoEvent
+│   └── repo/                   Auth / Feed / Repo / Activity / ReleaseAssetDownloader
 └── ui/
     ├── UiState.kt              Loading / Failed / Ready 三态
-    ├── nav/AppNavHost.kt       login → home → repository → work/build
+    ├── RequestExecutor.kt      取消旧请求，只让最新请求写回 UI
+    ├── nav/AppNavHost.kt       按会话代次重建 login → home → repository → work/build/release
     ├── components/             AsyncContent、RepoCardItem、详情共用组件
-    ├── login/                  粘贴访问令牌登录
+    ├── login/                  浏览器 OAuth 优先，手动令牌备用
     ├── home/                   我的仓库 / 热榜 两个 Tab
     ├── repository/             原生仓库详情与功能入口
     ├── work/                   Issue / PR 列表、详情、评论与 diff
     ├── build/                  构建历史、流水线状态与阶段日志
+    ├── release/                Release 列表、详情与附件下载
     ├── settings/               账号、实例、令牌尾 4 位、授权范围、退出登录
     └── activity/               动态聚合、未读筛选、本地已读与原生详情跳转
 ```
@@ -51,11 +56,17 @@ sdkmanager --install "platform-tools" "platforms;android-37.0" "build-tools;36.0
 
 已钉住的版本（`gradle/libs.versions.toml`）：AGP 9.1.0 / Kotlin 2.4.10 / Gradle 9.3.1 / compileSdk 37 / targetSdk 36 / minSdk 26 / JVM 17。AGP 9.1 官方测试到 compileSdk 36.1，使用 SDK 37 会提示不受支持警告，不影响当前构建。为兼容外部 Kotlin Android 插件，项目保留 `android.newDsl=false` 与 `android.builtInKotlin=false`。
 
-## 3. 为什么登录方式是「粘贴令牌」
+## 3. 登录：浏览器 OAuth 优先，手动令牌备用
 
 - CNB 的 OpenAPI **所有端点都要带 token**，公开仓库榜单也一样（不带就 401 `errcode:16`）→ **没有游客模式**，首屏必须登录。
-- OAuth 应用登记要 CNB 官方审核，文档里也没出现 PKCE。
-- 所以 M0 走 `个人设置 → 访问令牌` 粘贴的路子，但接口收在 `AuthRepository` 里，之后接 OAuth 只改这一层，UI 不动。
+- 首选 OAuth 授权码流程：应用跳转浏览器，用户确认 CNB 应用权限后，通过 `cnbpocket://oauth/callback` 回到应用。
+- 使用公共客户端认证方式 `none`，**APK 内不包含 Client Secret**。授权使用 256 位随机 `state`，回调时校验 scheme、host、path 和 state 后才交换 code。
+- 访问令牌有效期 8 小时，刷新令牌 180 天；接口返回 401 时自动刷新并重试一次。退出登录会尝试撤销访问令牌和刷新令牌。
+- OAuth 应用登记要 CNB 官方审核。登记时回调地址填写 `cnbpocket://oauth/callback`，审核通过后把 Client ID 填入登录页；应用会按实例记住这个非敏感配置。
+
+OAuth 应用尚未登记时，可展开「高级」使用 `个人设置 → 访问令牌` 创建的手动令牌。两种方式共用同一套加密存储和接口层。
+
+会话与请求生命周期由 `SessionManager` 和 `RequestExecutor` 统一管理：Repository 方法显式接收 `CnbSession`，导航按会话代次重建，退出或切换账号会取消旧请求；OAuth 刷新只有在会话和令牌版本都未变化时才写回，避免旧账号令牌覆盖新账号。
 
 当前只读功能所需的权限如下，均可只授予 `r`；`rw` 同样满足读权限，不需要 `repo-code`：
 
@@ -69,6 +80,7 @@ sdkmanager --install "platform-tools" "platforms;android-37.0" "build-tools;36.0
 | `repo-pr:r` | PR 列表、详情与文件 |
 | `repo-cnb-history:r` | 构建历史 |
 | `repo-cnb-trigger:r` | 构建状态与阶段日志 |
+| `repo-release:r` | Release 列表、详情与附件 |
 
 设置页按核心功能与可选功能分别提示缺失范围；`TokenScopesTest` 覆盖 `rw` 满足 `r`、通配符和范围不混淆等情况。
 
@@ -90,6 +102,8 @@ sdkmanager --install "platform-tools" "platforms;android-37.0" "build-tools;36.0
 | 通知 | **没有** notifications/inbox/未读接口；M1.5 已用 `/events/{repo}/-/{date}` 做本地动态聚合与已读状态，按小时查询，按日查询有一天滞后 |
 | 搜索 | 只有 `/search/public-repos`、`/search/npc`，Issue/PR 不能全局搜 |
 | 私有化 | 存在企业实例（如 `cnb.woa.com`）→ 实例地址必须可配 |
+| Release 附件 | `browser_download_url` 用于浏览器，`url` 用于带 Bearer 的程序化下载；旧响应可能拼成 `brower_download_url`，客户端兼容 |
+| 附件落盘 | 下载前校验 URL 与当前 API 实例同源；流式写入应用私有外部目录，通过 FileProvider 授予临时读取权限，不申请存储权限 |
 
 生成全量接口客户端（加 Issue/PR/流水线接口时优先用这个，别手抄）：
 
@@ -119,8 +133,8 @@ npx @openapitools/openapi-generator-cli generate \
 | M2 | PR 列表/详情/diff 预览 + 合并 | 只读部分 debug 构建通过，合并待做 |
 | M3 | 流水线（`.cnb.yml` 状态、`/build/logs`、stage 日志） | 只读部分 debug 构建通过，待真实令牌验证 |
 | M1.5 | 动态/通知：按小时聚合仓库事件、本地已读、跳转原生详情 | debug 构建通过，待界面与真实令牌验证 |
-| M4 | Releases 浏览与资产下载、制品库、后台同步/系统通知 | 待做 |
-| M5 | 公开化：签名、release 通道、隐私说明、可选 OAuth | 待做 |
+| M4 | Releases 浏览与附件下载、制品库、后台同步/系统通知 | Releases 只读与附件下载 debug 构建通过，待真机验证；其余待做 |
+| M5 | 公开化：签名、release 通道、隐私说明、后台同步 | OAuth 已接入，待 Client ID 审核后实测；其余待做 |
 
 自用阶段的判断标准：M1+M2 用一周不用回网页，就可以考虑放出来。
 
@@ -130,7 +144,9 @@ npx @openapitools/openapi-generator-cli generate \
 
 ## 8. 已知待办
 
-- 已有权限判断单元测试，但登录后的首页、仓库、Issue/PR、构建与动态页仍需在模拟器/真机上走查。
+- 已有权限判断、时间解析、OAuth 与 Release 附件单元测试，但登录后的首页、仓库、Issue/PR、构建、Releases 与动态页仍需在模拟器/真机上走查。
+- OAuth 尚需一个 CNB 审核通过的公共应用 Client ID，才能完成真实授权、自动续期与撤销的端到端验证。
+- CNB 文档未明确说明 PKCE；当前自定义 scheme 回调通过随机 state 防伪造。公开前应优先评估 Android App Links，或采用 CNB 支持的 `private_key_jwt` 客户端认证来降低授权码被其他应用截取的风险。
 - 启动界面与图标尚未制作生产版本。
 - `security-crypto` 的 `MasterKey` / `EncryptedSharedPreferences` 已标记弃用，当前仍可用；后续评估迁移方案。
 - ETag / 条件请求是否真的免配额、CNB 实际限流阈值：都还没实测（需要用户授权后拿真实令牌验证）。

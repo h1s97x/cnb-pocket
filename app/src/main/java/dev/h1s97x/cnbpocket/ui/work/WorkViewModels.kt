@@ -3,17 +3,18 @@ package dev.h1s97x.cnbpocket.ui.work
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.h1s97x.cnbpocket.core.net.CnbException
+import dev.h1s97x.cnbpocket.core.session.CnbSession
 import dev.h1s97x.cnbpocket.data.model.Issue
 import dev.h1s97x.cnbpocket.data.model.IssueComment
 import dev.h1s97x.cnbpocket.data.model.PullFile
 import dev.h1s97x.cnbpocket.data.model.PullRequest
 import dev.h1s97x.cnbpocket.data.repo.RepoRepository
+import dev.h1s97x.cnbpocket.ui.RequestExecutor
 import dev.h1s97x.cnbpocket.ui.UiState
 import dev.h1s97x.cnbpocket.ui.toUiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 enum class WorkType(val label: String) {
     ISSUE("Issue"),
@@ -51,12 +52,14 @@ data class WorkListUiState(
 )
 
 class WorkListViewModel(
+    private val session: CnbSession,
     private val repoPath: String,
     private val type: WorkType,
     private val repositories: RepoRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(WorkListUiState(type = type))
     val state = _state.asStateFlow()
+    private val requests = RequestExecutor(viewModelScope)
     private var page = 1
 
     init {
@@ -70,47 +73,53 @@ class WorkListViewModel(
     }
 
     fun refresh() {
+        val filter = _state.value.filter
         page = 1
         _state.update {
             it.copy(entries = UiState.Loading, hasMore = false, loadingMore = false, loadMoreError = null)
         }
-        viewModelScope.launch {
-            val result = runCatching { fetch(page, _state.value.filter) }
-            _state.update { current ->
-                current.copy(
-                    entries = result.toUiState(),
-                    hasMore = result.getOrNull()?.size == PAGE_SIZE,
-                )
-            }
-        }
+        requests.execute(
+            block = { fetch(1, filter) },
+            onResult = { result ->
+                _state.update {
+                    it.copy(
+                        entries = result.toUiState(),
+                        hasMore = result.getOrNull()?.size == PAGE_SIZE,
+                    )
+                }
+            },
+        )
     }
 
     fun loadMore() {
         val current = _state.value
         if (current.loadingMore || !current.hasMore || current.entries !is UiState.Ready) return
+        val nextPage = page + 1
         _state.update { it.copy(loadingMore = true, loadMoreError = null) }
-        viewModelScope.launch {
-            val nextPage = page + 1
-            val result = runCatching { fetch(nextPage, current.filter) }
-            _state.update { state ->
-                val existing = (state.entries as? UiState.Ready)?.value.orEmpty()
-                state.copy(
-                    entries = result.fold(
-                        onSuccess = { UiState.Ready(existing + it) },
-                        onFailure = { UiState.Ready(existing) },
-                    ),
-                    hasMore = result.getOrNull()?.size == PAGE_SIZE,
-                    loadingMore = false,
-                    loadMoreError = result.exceptionOrNull()?.let(::errorMessage),
-                )
-            }
-            if (result.isSuccess) page = nextPage
-        }
+        requests.execute(
+            block = { fetch(nextPage, current.filter) },
+            onResult = { result ->
+                _state.update { state ->
+                    val existing = (state.entries as? UiState.Ready)?.value.orEmpty()
+                    state.copy(
+                        entries = result.fold(
+                            onSuccess = { UiState.Ready(existing + it) },
+                            onFailure = { UiState.Ready(existing) },
+                        ),
+                        hasMore = if (result.isSuccess) result.getOrNull()?.size == PAGE_SIZE else state.hasMore,
+                        loadingMore = false,
+                        loadMoreError = result.exceptionOrNull()?.let(::errorMessage),
+                    )
+                }
+                if (result.isSuccess) page = nextPage
+            },
+        )
     }
 
     private suspend fun fetch(page: Int, filter: WorkFilter): List<WorkEntry> =
         when (type) {
             WorkType.ISSUE -> repositories.issues(
+                session = session,
                 repo = repoPath,
                 state = filter.apiState,
                 page = page,
@@ -118,6 +127,7 @@ class WorkListViewModel(
             ).map { WorkEntry.IssueEntry(it) }
 
             WorkType.PULL -> repositories.pulls(
+                session = session,
                 repo = repoPath,
                 state = filter.apiState,
                 page = page,
@@ -148,6 +158,7 @@ data class WorkDetailUiState(
 )
 
 class WorkDetailViewModel(
+    private val session: CnbSession,
     private val repoPath: String,
     private val type: WorkType,
     private val number: String,
@@ -155,6 +166,9 @@ class WorkDetailViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(WorkDetailUiState())
     val state = _state.asStateFlow()
+    private val detailRequests = RequestExecutor(viewModelScope)
+    private val commentRequests = RequestExecutor(viewModelScope)
+    private val fileRequests = RequestExecutor(viewModelScope)
     private var commentPage = 1
 
     init {
@@ -164,25 +178,23 @@ class WorkDetailViewModel(
     fun refresh() {
         commentPage = 1
         _state.update { WorkDetailUiState() }
-        viewModelScope.launch {
-            val detail = runCatching {
+        detailRequests.execute(
+            block = {
                 when (type) {
-                    WorkType.ISSUE -> WorkDetail.IssueDetail(repositories.issue(repoPath, number))
-                    WorkType.PULL -> WorkDetail.PullDetail(repositories.pull(repoPath, number))
+                    WorkType.ISSUE -> WorkDetail.IssueDetail(repositories.issue(session, repoPath, number))
+                    WorkType.PULL -> WorkDetail.PullDetail(repositories.pull(session, repoPath, number))
                 }
-            }
-            _state.update { it.copy(detail = detail.toUiState()) }
-            if (detail.isSuccess) {
-                loadComments(reset = true)
-                if (type == WorkType.PULL) loadFiles()
-            }
-        }
+            },
+            onResult = { result -> _state.update { it.copy(detail = result.toUiState()) } },
+        )
+        loadComments()
+        if (type == WorkType.PULL) loadFiles()
     }
 
     fun retryComments() {
         commentPage = 1
         _state.update { it.copy(comments = UiState.Loading, commentsHasMore = false, loadMoreError = null) }
-        loadComments(reset = true)
+        loadComments()
     }
 
     fun retryFiles() {
@@ -193,51 +205,53 @@ class WorkDetailViewModel(
     fun loadMoreComments() {
         val current = _state.value
         if (current.loadingMoreComments || !current.commentsHasMore) return
+        val nextPage = commentPage + 1
         _state.update { it.copy(loadingMoreComments = true, loadMoreError = null) }
-        viewModelScope.launch {
-            val nextPage = commentPage + 1
-            val result = runCatching { fetchComments(nextPage) }
-            _state.update { state ->
-                val existing = (state.comments as? UiState.Ready)?.value.orEmpty()
-                state.copy(
-                    comments = result.fold(
-                        onSuccess = { UiState.Ready(existing + it) },
-                        onFailure = { UiState.Ready(existing) },
-                    ),
-                    commentsHasMore = result.getOrNull()?.size == PAGE_SIZE,
-                    loadingMoreComments = false,
-                    loadMoreError = result.exceptionOrNull()?.let(::errorMessage),
-                )
-            }
-            if (result.isSuccess) commentPage = nextPage
-        }
+        commentRequests.execute(
+            block = { fetchComments(nextPage) },
+            onResult = { result ->
+                _state.update { state ->
+                    val existing = (state.comments as? UiState.Ready)?.value.orEmpty()
+                    state.copy(
+                        comments = result.fold(
+                            onSuccess = { UiState.Ready(existing + it) },
+                            onFailure = { UiState.Ready(existing) },
+                        ),
+                        commentsHasMore = if (result.isSuccess) result.getOrNull()?.size == PAGE_SIZE else state.commentsHasMore,
+                        loadingMoreComments = false,
+                        loadMoreError = result.exceptionOrNull()?.let(::errorMessage),
+                    )
+                }
+                if (result.isSuccess) commentPage = nextPage
+            },
+        )
     }
 
-    private fun loadComments(reset: Boolean) {
-        if (!reset) return
-        viewModelScope.launch {
-            val result = runCatching { fetchComments(1) }
-            _state.update {
-                it.copy(
-                    comments = result.toUiState(),
-                    commentsHasMore = result.getOrNull()?.size == PAGE_SIZE,
-                )
-            }
-        }
+    private fun loadComments() {
+        commentRequests.execute(
+            block = { fetchComments(1) },
+            onResult = { result ->
+                _state.update {
+                    it.copy(
+                        comments = result.toUiState(),
+                        commentsHasMore = result.getOrNull()?.size == PAGE_SIZE,
+                    )
+                }
+            },
+        )
     }
 
     private fun loadFiles() {
-        viewModelScope.launch {
-            _state.update {
-                it.copy(files = runCatching { repositories.pullFiles(repoPath, number) }.toUiState())
-            }
-        }
+        fileRequests.execute(
+            block = { repositories.pullFiles(session, repoPath, number) },
+            onResult = { result -> _state.update { it.copy(files = result.toUiState()) } },
+        )
     }
 
     private suspend fun fetchComments(page: Int): List<IssueComment> =
         when (type) {
-            WorkType.ISSUE -> repositories.issueComments(repoPath, number, page, PAGE_SIZE)
-            WorkType.PULL -> repositories.pullComments(repoPath, number, page, PAGE_SIZE)
+            WorkType.ISSUE -> repositories.issueComments(session, repoPath, number, page, PAGE_SIZE)
+            WorkType.PULL -> repositories.pullComments(session, repoPath, number, page, PAGE_SIZE)
         }
 
     private fun errorMessage(error: Throwable): String =

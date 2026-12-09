@@ -1,13 +1,16 @@
 package dev.h1s97x.cnbpocket.data.repo
 
 import dev.h1s97x.cnbpocket.core.net.CnbClientFactory
+import dev.h1s97x.cnbpocket.core.net.CnbApi
 import dev.h1s97x.cnbpocket.core.net.cnbCall
-import dev.h1s97x.cnbpocket.core.store.SettingsStore
+import dev.h1s97x.cnbpocket.core.session.CnbSession
+import dev.h1s97x.cnbpocket.core.store.ActivityReadStore
 import dev.h1s97x.cnbpocket.data.model.RepoCard
 import dev.h1s97x.cnbpocket.data.model.RepoEvent
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -20,17 +23,24 @@ data class ActivityFeed(
 )
 
 class ActivityRepository(
-    private val settings: SettingsStore,
     private val clients: CnbClientFactory,
+    private val reads: ActivityReadStore,
 ) {
-    private val api get() = clients.api(settings.host())
-
-    suspend fun feed(): ActivityFeed = coroutineScope {
-        val repos = loadRepos()
+    suspend fun feed(session: CnbSession): ActivityFeed = coroutineScope {
+        val api = clients.api(session.host, session)
+        val repos = loadRepos(api)
         val window = LocalDateTime.now(ZoneId.of("Asia/Shanghai"))
             .format(DateTimeFormatter.ofPattern("yyyy-MM-dd-H"))
         val results = repos.map { repo ->
-            async { runCatching { cnbCall { api.events(repo.path, window) } } }
+            async {
+                try {
+                    Result.success(cnbCall { api.events(repo.path, window) })
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Throwable) {
+                    Result.failure(error)
+                }
+            }
         }.awaitAll()
 
         val failures = results.mapNotNull { it.exceptionOrNull() }
@@ -46,7 +56,13 @@ class ActivityRepository(
         )
     }
 
-    private suspend fun loadRepos(): List<RepoCard> {
+    fun isRead(session: CnbSession, eventKey: String): Boolean = reads.isRead(session.host.id, eventKey)
+
+    fun markRead(session: CnbSession, eventKey: String) = reads.markRead(session.host.id, eventKey)
+
+    fun markAllRead(session: CnbSession, eventKeys: Set<String>) = reads.markAllRead(session.host.id, eventKeys)
+
+    private suspend fun loadRepos(api: CnbApi): List<RepoCard> {
         val ownResult = runCatching {
             cnbCall {
                 api.myRepos(
@@ -57,10 +73,10 @@ class ActivityRepository(
                     desc = true,
                 )
             }
-        }
+        }.onFailure { if (it is CancellationException) throw it }
         val starredResult = runCatching {
             cnbCall { api.starredRepos(page = 1, pageSize = 30) }
-        }
+        }.onFailure { if (it is CancellationException) throw it }
 
         if (ownResult.isFailure && starredResult.isFailure) {
             throw ownResult.exceptionOrNull() ?: starredResult.exceptionOrNull()!!

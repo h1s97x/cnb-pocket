@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.h1s97x.cnbpocket.core.session.CnbSession
 import dev.h1s97x.cnbpocket.data.model.Issue
 import dev.h1s97x.cnbpocket.data.model.PullRequest
 import dev.h1s97x.cnbpocket.data.repo.RepoRepository
@@ -48,13 +49,14 @@ import dev.h1s97x.cnbpocket.ui.theme.CnbMono
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkListScreen(
+    session: CnbSession,
     repoPath: String,
     type: WorkType,
     repositories: RepoRepository,
     onBack: () -> Unit,
     onOpenDetail: (String) -> Unit,
     viewModel: WorkListViewModel = viewModel(factory = viewModelFactory {
-        initializer { WorkListViewModel(repoPath, type, repositories) }
+        initializer { WorkListViewModel(session, repoPath, type, repositories) }
     }),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()

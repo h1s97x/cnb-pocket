@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.h1s97x.cnbpocket.core.session.CnbSession
 import dev.h1s97x.cnbpocket.data.repo.AuthRepository
 import dev.h1s97x.cnbpocket.data.repo.FeedRepository
 import dev.h1s97x.cnbpocket.ui.components.AsyncContent
@@ -43,13 +44,14 @@ import dev.h1s97x.cnbpocket.ui.components.RepoCardItem
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
+    session: CnbSession,
     feed: FeedRepository,
     auth: AuthRepository,
     onOpenSettings: () -> Unit,
     onOpenRepo: (String) -> Unit,
     onOpenActivity: () -> Unit,
     viewModel: HomeViewModel = viewModel(factory = viewModelFactory {
-        initializer { HomeViewModel(auth, feed) }
+        initializer { HomeViewModel(session, auth, feed) }
     }),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()

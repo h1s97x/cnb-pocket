@@ -23,6 +23,13 @@ class SettingsStore(context: Context) {
             .apply()
     }
 
+    fun oauthClientId(hostId: String): String? =
+        prefs.getString("oauth_client:$hostId", null)?.takeIf { it.isNotBlank() }
+
+    fun saveOAuthClientId(hostId: String, clientId: String) {
+        prefs.edit().putString("oauth_client:$hostId", clientId.trim()).apply()
+    }
+
     private companion object {
         const val KEY_API_BASE = "host_api_base"
         const val KEY_WEB_BASE = "host_web_base"

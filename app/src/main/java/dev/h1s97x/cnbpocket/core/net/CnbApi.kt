@@ -12,10 +12,15 @@ import dev.h1s97x.cnbpocket.data.model.RankLanguageList
 import dev.h1s97x.cnbpocket.data.model.RankResult
 import dev.h1s97x.cnbpocket.data.model.RepoCard
 import dev.h1s97x.cnbpocket.data.model.RepoEvent
+import dev.h1s97x.cnbpocket.data.model.Release
 import dev.h1s97x.cnbpocket.data.model.TokenInfo
+import okhttp3.ResponseBody
+import retrofit2.Response
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Streaming
+import retrofit2.http.Url
 
 /**
  * M0 + M1 用到的端点，手写即可。
@@ -140,6 +145,23 @@ interface CnbApi {
         @Path("pipelineId") pipelineId: String,
         @Path("stageId") stageId: String,
     ): BuildStageResult
+
+    @GET("{repo}/-/releases")
+    suspend fun releases(
+        @Path("repo", encoded = true) repo: String,
+        @Query("page") page: Int = 1,
+        @Query("page_size") pageSize: Int = 30,
+    ): List<Release>
+
+    @GET("{repo}/-/releases/{release_id}")
+    suspend fun release(
+        @Path("repo", encoded = true) repo: String,
+        @Path("release_id") releaseId: String,
+    ): Release
+
+    @Streaming
+    @GET
+    suspend fun download(@Url url: String): Response<ResponseBody>
 
     @GET("events/{repo}/-/{date}")
     suspend fun events(

@@ -43,7 +43,7 @@ import dev.h1s97x.cnbpocket.ui.theme.CnbMono
 fun SettingsScreen(
     auth: AuthRepository,
     onBack: () -> Unit,
-    onSignedOut: () -> Unit,
+    onOpenLogin: () -> Unit,
     viewModel: SettingsViewModel = viewModel(factory = viewModelFactory {
         initializer { SettingsViewModel(auth) }
     }),
@@ -112,6 +112,11 @@ fun SettingsScreen(
                 SettingsValue(label = "接口地址", value = state.host.apiBase)
                 SettingsValue(label = "站点地址", value = state.host.webBase)
                 SettingsValue(
+                    label = "授权方式",
+                    value = if (state.usesOAuth) "OAuth · 自动续期" else "访问令牌 · 手动",
+                )
+                state.oauthClientId?.let { SettingsValue(label = "OAuth Client ID", value = it) }
+                SettingsValue(
                     label = "访问令牌",
                     value = "····${state.tokenTail ?: "未保存"}",
                 )
@@ -172,22 +177,28 @@ fun SettingsScreen(
 
             SettingsGroup(title = "账号操作") {
                 TextButton(
-                    onClick = onSignedOut,
+                    onClick = onOpenLogin,
+                    enabled = !state.signingOut,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("重新填写令牌", fontWeight = FontWeight.Bold)
+                    Text("切换账号 / 重新授权", fontWeight = FontWeight.Bold)
                 }
                 TextButton(
-                    onClick = {
-                        viewModel.signOut()
-                        onSignedOut()
-                    },
+                    onClick = viewModel::signOut,
+                    enabled = !state.signingOut,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("退出登录", color = MaterialTheme.colorScheme.error)
+                    Text(
+                        if (state.signingOut) "正在退出…" else "退出登录",
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
                 Text(
-                    "退出只清除本机令牌，不会吊销 CNB 上的令牌。",
+                    if (state.usesOAuth) {
+                        "退出时会尝试撤销 CNB 上的访问令牌和刷新令牌，并清除本机凭据。"
+                    } else {
+                        "退出只清除本机令牌；如需吊销手动令牌，请到 CNB 的访问令牌设置中删除。"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

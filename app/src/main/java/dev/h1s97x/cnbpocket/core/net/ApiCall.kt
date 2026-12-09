@@ -3,6 +3,7 @@ package dev.h1s97x.cnbpocket.core.net
 import dev.h1s97x.cnbpocket.core.json.CnbJson
 import dev.h1s97x.cnbpocket.data.model.ApiErrorBody
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
@@ -17,6 +18,8 @@ import retrofit2.HttpException
 suspend fun <T> cnbCall(block: suspend () -> T): T = withContext(Dispatchers.IO) {
     try {
         block()
+    } catch (error: CancellationException) {
+        throw error
     } catch (e: HttpException) {
         throw e.toCnbException()
     } catch (e: SerializationException) {

@@ -10,10 +10,11 @@ sealed class CnbException(
     override val message: String,
     val traceId: String? = null,
     val errcode: Int? = null,
-) : Exception(message) {
+    cause: Throwable? = null,
+) : Exception(message, cause) {
 
     class Unauthorized(traceId: String? = null) :
-        CnbException("令牌无效或已过期，请重新填写访问令牌。", traceId)
+        CnbException("令牌无效或已过期，请重新登录。", traceId)
 
     class Forbidden(
         errmsg: String?,
@@ -40,7 +41,7 @@ sealed class CnbException(
     ) : CnbException(errmsg ?: "服务端返回 $httpCode", traceId, errcode)
 
     class Network(cause: Throwable) :
-        CnbException("连不上 CNB：${cause.message}。检查网络或实例地址是否正确。")
+        CnbException("连不上 CNB：${cause.message}。检查网络或实例地址是否正确。", cause = cause)
 
     /** 还没发出请求就被拦下：表单填错、本地状态不对。与网络错误共用一套展示。 */
     class InvalidInput(reason: String) : CnbException(reason)

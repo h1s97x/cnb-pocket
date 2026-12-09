@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.h1s97x.cnbpocket.core.session.CnbSession
 import dev.h1s97x.cnbpocket.data.repo.RepoRepository
 import dev.h1s97x.cnbpocket.ui.components.AsyncContent
 import dev.h1s97x.cnbpocket.ui.components.DetailCard
@@ -42,14 +43,16 @@ import dev.h1s97x.cnbpocket.ui.components.StatusChip
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RepositoryDetailScreen(
+    session: CnbSession,
     repoPath: String,
     repositories: RepoRepository,
     onBack: () -> Unit,
     onOpenIssues: () -> Unit,
     onOpenPulls: () -> Unit,
     onOpenBuilds: () -> Unit,
+    onOpenReleases: () -> Unit,
     viewModel: RepositoryDetailViewModel = viewModel(factory = viewModelFactory {
-        initializer { RepositoryDetailViewModel(repoPath, repositories) }
+        initializer { RepositoryDetailViewModel(session, repoPath, repositories) }
     }),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -150,6 +153,12 @@ fun RepositoryDetailScreen(
                     title = "构建与流水线",
                     subtitle = "查看历史、状态和阶段日志",
                     onClick = onOpenBuilds,
+                )
+
+                ActionCard(
+                    title = "Releases",
+                    subtitle = "浏览版本、说明与附件",
+                    onClick = onOpenReleases,
                 )
 
                 repo.webUrl?.let { url ->

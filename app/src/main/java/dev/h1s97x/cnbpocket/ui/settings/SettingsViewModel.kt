@@ -6,16 +6,19 @@ import dev.h1s97x.cnbpocket.core.CnbHost
 import dev.h1s97x.cnbpocket.core.net.CnbException
 import dev.h1s97x.cnbpocket.data.model.CnbUser
 import dev.h1s97x.cnbpocket.data.repo.AuthRepository
+import dev.h1s97x.cnbpocket.ui.RequestExecutor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 data class SettingsUiState(
     val host: CnbHost,
     val account: CnbUser? = null,
     val scopes: List<String> = emptyList(),
     val tokenTail: String? = null,
+    val oauthClientId: String? = null,
+    val usesOAuth: Boolean = false,
+    val signingOut: Boolean = false,
     val busy: Boolean = false,
     val error: CnbException? = null,
 )
@@ -28,6 +31,7 @@ class SettingsViewModel(private val auth: AuthRepository) : ViewModel() {
 
     private val _state = MutableStateFlow(SettingsUiState(host = auth.host))
     val state = _state.asStateFlow()
+    private val requests = RequestExecutor(viewModelScope)
 
     init {
         refresh()
@@ -35,32 +39,42 @@ class SettingsViewModel(private val auth: AuthRepository) : ViewModel() {
 
     fun refresh() {
         _state.update { it.copy(busy = true, error = null) }
-        viewModelScope.launch {
-            auth.currentUser()
-                .onFailure { e ->
-                    _state.update {
-                        it.copy(
-                            busy = false,
-                            error = e as? CnbException
-                                ?: CnbException.InvalidInput(e.message ?: "读取失败"),
-                        )
-                    }
-                }
-                .onSuccess { user ->
-                    val info = auth.tokenInfo()
+        requests.execute(
+            block = {
+                val user = auth.currentUser().getOrThrow()
+                user to auth.tokenInfo()
+            },
+            onResult = { result ->
+                result.onSuccess { (user, info) ->
                     _state.update {
                         it.copy(
                             busy = false,
                             account = user,
                             scopes = info?.scopes.orEmpty(),
                             tokenTail = auth.tokenTail(),
+                            oauthClientId = auth.oauthClientId(),
+                            usesOAuth = auth.usesOAuth(),
+                        )
+                    }
+                }.onFailure { error ->
+                    _state.update {
+                        it.copy(
+                            busy = false,
+                            error = error as? CnbException
+                                ?: CnbException.InvalidInput(error.message ?: "读取失败"),
                         )
                     }
                 }
-        }
+            },
+        )
     }
 
     fun signOut() {
-        auth.signOut()
+        if (_state.value.signingOut) return
+        _state.update { it.copy(signingOut = true) }
+        requests.execute(
+            block = { auth.signOut() },
+            onResult = {},
+        )
     }
 }

@@ -26,6 +26,7 @@ object TokenScopes {
         "Pull request" to setOf("repo-pr:r"),
         "构建历史" to setOf("repo-cnb-history:r"),
         "构建状态与阶段日志" to setOf("repo-cnb-trigger:r"),
+        "Release 与附件" to setOf("repo-release:r"),
     )
 
     val all: Set<String> = core + features.values.flatten().toSet()
@@ -39,5 +40,6 @@ object TokenScopes {
         "repo-pr" to "Pull request",
         "repo-cnb-history" to "构建历史",
         "repo-cnb-trigger" to "构建状态与日志",
+        "repo-release" to "Release 与附件",
     )
 }

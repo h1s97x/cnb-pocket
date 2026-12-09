@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.h1s97x.cnbpocket.core.session.CnbSession
 import dev.h1s97x.cnbpocket.data.model.BuildRecord
 import dev.h1s97x.cnbpocket.data.model.PipelineStatus
 import dev.h1s97x.cnbpocket.data.repo.RepoRepository
@@ -53,12 +54,13 @@ import dev.h1s97x.cnbpocket.ui.theme.CnbMono
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BuildListScreen(
+    session: CnbSession,
     repoPath: String,
     repositories: RepoRepository,
     onBack: () -> Unit,
     onOpenBuild: (String) -> Unit,
     viewModel: BuildListViewModel = viewModel(factory = viewModelFactory {
-        initializer { BuildListViewModel(repoPath, repositories) }
+        initializer { BuildListViewModel(session, repoPath, repositories) }
     }),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -179,12 +181,13 @@ private fun BuildRecordCard(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BuildDetailScreen(
+    session: CnbSession,
     repoPath: String,
     sn: String,
     repositories: RepoRepository,
     onBack: () -> Unit,
     viewModel: BuildDetailViewModel = viewModel(factory = viewModelFactory {
-        initializer { BuildDetailViewModel(repoPath, sn, repositories) }
+        initializer { BuildDetailViewModel(session, repoPath, sn, repositories) }
     }),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
