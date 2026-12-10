@@ -13,6 +13,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dev.h1s97x.cnbpocket.AppContainer
 import dev.h1s97x.cnbpocket.ui.activity.ActivityScreen
+import dev.h1s97x.cnbpocket.ui.activity.ActivityWatchScreen
 import dev.h1s97x.cnbpocket.ui.build.BuildDetailScreen
 import dev.h1s97x.cnbpocket.ui.build.BuildListScreen
 import dev.h1s97x.cnbpocket.ui.code.CodeBrowserScreen
@@ -35,6 +36,7 @@ object Route {
     const val HOME = "home"
     const val SETTINGS = "settings"
     const val ACTIVITY = "activity"
+    const val ACTIVITY_WATCH = "activity/watch"
     const val MY_ISSUES = "my-issues"
     const val REPOSITORY = "repository/{repo}"
     const val CODE = "repository/{repo}/code"
@@ -123,14 +125,34 @@ fun AppNavHost(
                         onOpenMyIssues = { nav.navigate(Route.MY_ISSUES) },
                     )
                 }
-                composable(Route.ACTIVITY) {
+                composable(Route.ACTIVITY) { entry ->
+                    val refresh by entry.savedStateHandle
+                        .getStateFlow(Route.KEY_REFRESH, false)
+                        .collectAsStateWithLifecycle()
                     ActivityScreen(
                         session = activeSession,
                         activity = container.activity,
+                        username = container.auth.username(),
                         onBack = { nav.popBackStack() },
                         onOpenRepo = { nav.navigate(Route.repository(it)) },
                         onOpenWork = { repo, type, number ->
                             nav.navigate(Route.workDetail(repo, type, number))
+                        },
+                        onOpenWatch = { nav.navigate(Route.ACTIVITY_WATCH) },
+                        refresh = refresh,
+                        onRefreshConsumed = { entry.savedStateHandle[Route.KEY_REFRESH] = false },
+                    )
+                }
+                composable(Route.ACTIVITY_WATCH) {
+                    ActivityWatchScreen(
+                        session = activeSession,
+                        username = container.auth.username(),
+                        activity = container.activity,
+                        watch = container.activityWatch,
+                        onBack = { nav.popBackStack() },
+                        onSaved = {
+                            nav.previousBackStackEntry?.savedStateHandle?.set(Route.KEY_REFRESH, true)
+                            nav.popBackStack()
                         },
                     )
                 }
