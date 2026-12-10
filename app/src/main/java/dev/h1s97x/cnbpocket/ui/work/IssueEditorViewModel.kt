@@ -3,6 +3,7 @@ package dev.h1s97x.cnbpocket.ui.work
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.h1s97x.cnbpocket.core.net.CnbException
+import dev.h1s97x.cnbpocket.core.net.isUncertainWrite
 import dev.h1s97x.cnbpocket.core.session.CnbSession
 import dev.h1s97x.cnbpocket.core.store.IssueDraft
 import dev.h1s97x.cnbpocket.core.store.IssueDraftKey
@@ -100,7 +101,7 @@ class IssueEditorViewModel(
                     _state.update { it.copy(submitting = false, savedNumber = saved) }
                 },
                 onFailure = { error ->
-                    val uncertain = isUncertain(error)
+                    val uncertain = error.isUncertainWrite
                     _state.update { it.copy(submitting = false, error = message(error), uncertain = uncertain) }
                     persist(uncertain = uncertain)
                 },
@@ -212,17 +213,4 @@ class IssueEditorViewModel(
 
     private fun message(error: Throwable): String =
         (error as? CnbException)?.message ?: "提交失败，请稍后重试。"
-
-    private companion object {
-        /**
-         * 明确被拒（401/403/404/429/4xx、本地校验）才算失败；
-         * 其余一律按「可能已经提交成功」处理，避免重复写入。
-         */
-        fun isUncertain(error: Throwable): Boolean = when (error) {
-            is CnbException.Network, is CnbException.Unreadable -> true
-            is CnbException.Server -> error.httpCode !in 400..499
-            is CnbException -> false
-            else -> true
-        }
-    }
 }

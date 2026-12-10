@@ -18,14 +18,15 @@ import dev.h1s97x.cnbpocket.ui.build.BuildListScreen
 import dev.h1s97x.cnbpocket.ui.code.CodeBrowserScreen
 import dev.h1s97x.cnbpocket.ui.home.HomeScreen
 import dev.h1s97x.cnbpocket.ui.login.LoginScreen
+import dev.h1s97x.cnbpocket.ui.pull.PullDetailScreen
 import dev.h1s97x.cnbpocket.ui.repository.RepositoryDetailScreen
 import dev.h1s97x.cnbpocket.ui.release.ReleaseDetailScreen
 import dev.h1s97x.cnbpocket.ui.release.ReleaseListScreen
 import dev.h1s97x.cnbpocket.ui.settings.SettingsScreen
+import dev.h1s97x.cnbpocket.ui.work.IssueDetailScreen
 import dev.h1s97x.cnbpocket.ui.work.IssueEditorMode
 import dev.h1s97x.cnbpocket.ui.work.IssueEditorScreen
 import dev.h1s97x.cnbpocket.ui.work.MyIssuesScreen
-import dev.h1s97x.cnbpocket.ui.work.WorkDetailScreen
 import dev.h1s97x.cnbpocket.ui.work.WorkListScreen
 import dev.h1s97x.cnbpocket.ui.work.WorkType
 
@@ -38,7 +39,8 @@ object Route {
     const val REPOSITORY = "repository/{repo}"
     const val CODE = "repository/{repo}/code"
     const val WORK_LIST = "repository/{repo}/work/{type}"
-    const val WORK_DETAIL = "repository/{repo}/work/{type}/{number}"
+    const val ISSUE_DETAIL = "repository/{repo}/issue/{number}"
+    const val PULL_DETAIL = "repository/{repo}/pull/{number}"
     const val ISSUE_EDITOR =
         "repository/{repo}/issue-editor/{mode}?number={number}&commentId={commentId}"
     const val BUILD_LIST = "repository/{repo}/builds"
@@ -56,8 +58,10 @@ object Route {
     fun workList(repo: String, type: WorkType) =
         "repository/${Uri.encode(repo)}/work/${type.name}"
 
-    fun workDetail(repo: String, type: WorkType, number: String) =
-        "repository/${Uri.encode(repo)}/work/${type.name}/${Uri.encode(number)}"
+    fun workDetail(repo: String, type: WorkType, number: String) = when (type) {
+        WorkType.ISSUE -> "repository/${Uri.encode(repo)}/issue/${Uri.encode(number)}"
+        WorkType.PULL -> "repository/${Uri.encode(repo)}/pull/${Uri.encode(number)}"
+    }
 
     fun issueEditor(
         repo: String,
@@ -238,49 +242,51 @@ fun AppNavHost(
                     )
                 }
                 composable(
-                    route = Route.WORK_DETAIL,
+                    route = Route.ISSUE_DETAIL,
                     arguments = listOf(
                         navArgument("repo") { type = NavType.StringType },
-                        navArgument("type") { type = NavType.StringType },
                         navArgument("number") { type = NavType.StringType },
                     ),
                 ) { entry ->
                     val repo = entry.arguments?.getString("repo").orEmpty()
-                    val type = WorkType.valueOf(entry.arguments?.getString("type").orEmpty())
                     val number = entry.arguments?.getString("number").orEmpty()
                     val refresh by entry.savedStateHandle
                         .getStateFlow(Route.KEY_REFRESH, false)
                         .collectAsStateWithLifecycle()
-                    val editable = type == WorkType.ISSUE
-                    WorkDetailScreen(
+                    IssueDetailScreen(
                         session = activeSession,
                         repoPath = repo,
-                        type = type,
                         number = number,
                         repositories = container.repos,
                         onBack = { nav.popBackStack() },
                         currentUsername = container.auth.username(),
-                        onEditIssue = if (editable) {
-                            { nav.navigate(Route.issueEditor(repo, IssueEditorMode.EDIT, number)) }
-                        } else {
-                            null
-                        },
-                        onAddComment = if (editable) {
-                            { nav.navigate(Route.issueEditor(repo, IssueEditorMode.COMMENT, number)) }
-                        } else {
-                            null
-                        },
-                        onEditComment = if (editable) {
-                            { commentId ->
-                                nav.navigate(
-                                    Route.issueEditor(repo, IssueEditorMode.EDIT_COMMENT, number, commentId),
-                                )
-                            }
-                        } else {
-                            null
+                        onEditIssue = { nav.navigate(Route.issueEditor(repo, IssueEditorMode.EDIT, number)) },
+                        onAddComment = { nav.navigate(Route.issueEditor(repo, IssueEditorMode.COMMENT, number)) },
+                        onEditComment = { commentId ->
+                            nav.navigate(
+                                Route.issueEditor(repo, IssueEditorMode.EDIT_COMMENT, number, commentId),
+                            )
                         },
                         refresh = refresh,
                         onRefreshConsumed = { entry.savedStateHandle[Route.KEY_REFRESH] = false },
+                    )
+                }
+                composable(
+                    route = Route.PULL_DETAIL,
+                    arguments = listOf(
+                        navArgument("repo") { type = NavType.StringType },
+                        navArgument("number") { type = NavType.StringType },
+                    ),
+                ) { entry ->
+                    PullDetailScreen(
+                        session = activeSession,
+                        repoPath = entry.arguments?.getString("repo").orEmpty(),
+                        number = entry.arguments?.getString("number").orEmpty(),
+                        repositories = container.repos,
+                        auth = container.auth,
+                        drafts = container.issueDrafts,
+                        viewedStore = container.pullViewed,
+                        onBack = { nav.popBackStack() },
                     )
                 }
                 composable(

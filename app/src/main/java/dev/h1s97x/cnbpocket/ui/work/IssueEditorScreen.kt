@@ -19,7 +19,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -37,6 +36,7 @@ import dev.h1s97x.cnbpocket.core.session.CnbSession
 import dev.h1s97x.cnbpocket.core.store.IssueDraftStore
 import dev.h1s97x.cnbpocket.data.repo.AuthRepository
 import dev.h1s97x.cnbpocket.data.repo.RepoRepository
+import dev.h1s97x.cnbpocket.ui.components.UncertainBanner
 import dev.h1s97x.cnbpocket.ui.theme.CnbMono
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -143,34 +143,7 @@ fun IssueEditorScreen(
             }
 
             if (state.uncertain) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            "结果未知：请求可能已经提交成功。",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                        Text(
-                            state.error.orEmpty(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                        Text(
-                            "先回到页面确认是否已生效；确认没有提交过，再点下面的按钮重发。",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                        TextButton(onClick = viewModel::retryAfterCheck) { Text("已核对，确认未提交，重发") }
-                    }
-                }
+                UncertainBanner(state.error, viewModel::retryAfterCheck)
             }
 
             Button(

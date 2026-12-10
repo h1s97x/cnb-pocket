@@ -175,6 +175,47 @@ fun DetailCard(
     }
 }
 
+/** 写请求结果未知时的提示：必须用户核对后手动重发。 */
+@Composable
+fun UncertainBanner(
+    error: String?,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+    title: String = "结果未知：请求可能已经提交成功。",
+    actionLabel: String = "已核对，确认未提交，重发",
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.errorContainer,
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+            )
+            error?.takeIf { it.isNotBlank() }?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+            Text(
+                "先回到页面确认是否已生效；确认没有提交过，再点下面的按钮重发。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+            )
+            TextButton(onClick = onRetry) { Text(actionLabel) }
+        }
+    }
+}
+
 fun formatDuration(milliseconds: Long): String {
     if (milliseconds <= 0) return "—"
     val seconds = milliseconds / 1000

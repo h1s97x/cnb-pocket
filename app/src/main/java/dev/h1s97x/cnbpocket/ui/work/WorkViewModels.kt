@@ -6,7 +6,6 @@ import dev.h1s97x.cnbpocket.core.net.CnbException
 import dev.h1s97x.cnbpocket.core.session.CnbSession
 import dev.h1s97x.cnbpocket.data.model.Issue
 import dev.h1s97x.cnbpocket.data.model.IssueComment
-import dev.h1s97x.cnbpocket.data.model.PullFile
 import dev.h1s97x.cnbpocket.data.model.PullRequest
 import dev.h1s97x.cnbpocket.data.repo.RepoRepository
 import dev.h1s97x.cnbpocket.ui.RequestExecutor
@@ -143,32 +142,24 @@ class WorkListViewModel(
     }
 }
 
-sealed interface WorkDetail {
-    data class IssueDetail(val issue: Issue) : WorkDetail
-    data class PullDetail(val pull: PullRequest) : WorkDetail
-}
-
-data class WorkDetailUiState(
-    val detail: UiState<WorkDetail> = UiState.Loading,
+data class IssueDetailUiState(
+    val issue: UiState<Issue> = UiState.Loading,
     val comments: UiState<List<IssueComment>> = UiState.Loading,
-    val files: UiState<List<PullFile>> = UiState.Loading,
     val commentsHasMore: Boolean = false,
     val loadingMoreComments: Boolean = false,
     val loadMoreError: String? = null,
 )
 
-class WorkDetailViewModel(
+class IssueDetailViewModel(
     private val session: CnbSession,
     private val repoPath: String,
-    private val type: WorkType,
     private val number: String,
     private val repositories: RepoRepository,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(WorkDetailUiState())
+    private val _state = MutableStateFlow(IssueDetailUiState())
     val state = _state.asStateFlow()
     private val detailRequests = RequestExecutor(viewModelScope)
     private val commentRequests = RequestExecutor(viewModelScope)
-    private val fileRequests = RequestExecutor(viewModelScope)
     private var commentPage = 1
 
     init {
@@ -177,18 +168,12 @@ class WorkDetailViewModel(
 
     fun refresh() {
         commentPage = 1
-        _state.update { WorkDetailUiState() }
+        _state.update { IssueDetailUiState() }
         detailRequests.execute(
-            block = {
-                when (type) {
-                    WorkType.ISSUE -> WorkDetail.IssueDetail(repositories.issue(session, repoPath, number))
-                    WorkType.PULL -> WorkDetail.PullDetail(repositories.pull(session, repoPath, number))
-                }
-            },
-            onResult = { result -> _state.update { it.copy(detail = result.toUiState()) } },
+            block = { repositories.issue(session, repoPath, number) },
+            onResult = { result -> _state.update { it.copy(issue = result.toUiState()) } },
         )
         loadComments()
-        if (type == WorkType.PULL) loadFiles()
     }
 
     fun retryComments() {
@@ -197,18 +182,13 @@ class WorkDetailViewModel(
         loadComments()
     }
 
-    fun retryFiles() {
-        _state.update { it.copy(files = UiState.Loading) }
-        loadFiles()
-    }
-
     fun loadMoreComments() {
         val current = _state.value
         if (current.loadingMoreComments || !current.commentsHasMore) return
         val nextPage = commentPage + 1
         _state.update { it.copy(loadingMoreComments = true, loadMoreError = null) }
         commentRequests.execute(
-            block = { fetchComments(nextPage) },
+            block = { repositories.issueComments(session, repoPath, number, nextPage, PAGE_SIZE) },
             onResult = { result ->
                 _state.update { state ->
                     val existing = (state.comments as? UiState.Ready)?.value.orEmpty()
@@ -229,7 +209,7 @@ class WorkDetailViewModel(
 
     private fun loadComments() {
         commentRequests.execute(
-            block = { fetchComments(1) },
+            block = { repositories.issueComments(session, repoPath, number, 1, PAGE_SIZE) },
             onResult = { result ->
                 _state.update {
                     it.copy(
@@ -240,19 +220,6 @@ class WorkDetailViewModel(
             },
         )
     }
-
-    private fun loadFiles() {
-        fileRequests.execute(
-            block = { repositories.pullFiles(session, repoPath, number) },
-            onResult = { result -> _state.update { it.copy(files = result.toUiState()) } },
-        )
-    }
-
-    private suspend fun fetchComments(page: Int): List<IssueComment> =
-        when (type) {
-            WorkType.ISSUE -> repositories.issueComments(session, repoPath, number, page, PAGE_SIZE)
-            WorkType.PULL -> repositories.pullComments(session, repoPath, number, page, PAGE_SIZE)
-        }
 
     private fun errorMessage(error: Throwable): String =
         (error as? CnbException)?.message ?: "加载失败，请稍后重试。"
