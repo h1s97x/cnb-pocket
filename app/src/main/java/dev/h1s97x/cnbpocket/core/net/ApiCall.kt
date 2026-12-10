@@ -23,7 +23,7 @@ suspend fun <T> cnbCall(block: suspend () -> T): T = withContext(Dispatchers.IO)
     } catch (e: HttpException) {
         throw e.toCnbException()
     } catch (e: SerializationException) {
-        throw CnbException.InvalidInput("CNB 返回的数据格式与接口文档不一致，请重试或更新应用。")
+        throw CnbException.Unreadable()
     } catch (e: IOException) {
         throw CnbException.Network(e)
     }

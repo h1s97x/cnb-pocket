@@ -35,7 +35,7 @@ class ReleaseAssetDownloader(
             throw CnbException.InvalidInput("附件下载地址与当前 CNB 实例不一致。")
         }
 
-        val response = clients.downloadApi(host, session).download(downloadUrl.toString())
+        val response = clients.downloadApi(session).download(downloadUrl.toString())
         if (!response.isSuccessful) throw HttpException(response)
         val body = response.body() ?: throw IOException("附件响应为空")
         body.use {

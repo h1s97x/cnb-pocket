@@ -46,6 +46,13 @@ sealed class CnbException(
     /** 还没发出请求就被拦下：表单填错、本地状态不对。与网络错误共用一套展示。 */
     class InvalidInput(reason: String) : CnbException(reason)
 
+    /**
+     * 服务端已响应但响应体解析不了。
+     * 写入场景下请求可能已经生效，必须按「结果未知」处理，不能和 [InvalidInput] 混为一谈。
+     */
+    class Unreadable(traceId: String? = null) :
+        CnbException("CNB 返回的数据格式与接口文档不一致，请重试或更新应用。", traceId)
+
     /** 供错误横幅展示的追踪号，用户报障时直接带上。 */
     val traceHint: String? get() = traceId?.let { "trace: $it" }
 }

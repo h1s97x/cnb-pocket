@@ -6,7 +6,6 @@ import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import dev.h1s97x.cnbpocket.core.json.CnbJson
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -52,36 +51,11 @@ class SecureTokenStore(context: Context) {
             ?.let { StoredTokens(accessToken = it) }
     }
 
-    fun token(hostId: String): String? = session(hostId)?.accessToken
-
-    private val revisions = ConcurrentHashMap<String, Long>()
-
-    @Synchronized
-    fun revision(hostId: String): Long = revisions[hostId] ?: 0L
-
-    @Synchronized
-    fun saveTokens(hostId: String, tokens: StoredTokens) {
-        revisions[hostId] = revision(hostId) + 1
-        writeTokens(hostId, tokens)
-    }
-
-    @Synchronized
-    fun saveTokensIfUnchanged(hostId: String, expectedRevision: Long, tokens: StoredTokens): Boolean {
-        if (revision(hostId) != expectedRevision) return false
-        revisions[hostId] = expectedRevision + 1
-        writeTokens(hostId, tokens)
-        return true
-    }
-
-    fun save(hostId: String, token: String) = saveTokens(hostId, StoredTokens(token.trim()))
-
-    @Synchronized
     fun clear(hostId: String) {
-        revisions[hostId] = revision(hostId) + 1
         prefs.edit().remove(sessionKey(hostId)).remove(key(hostId)).apply()
     }
 
-    private fun writeTokens(hostId: String, tokens: StoredTokens) {
+    fun saveTokens(hostId: String, tokens: StoredTokens) {
         prefs.edit()
             .putString(sessionKey(hostId), CnbJson.encodeToString(tokens))
             .remove(key(hostId))

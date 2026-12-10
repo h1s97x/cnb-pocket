@@ -5,7 +5,7 @@ import dev.h1s97x.cnbpocket.BuildConfig
 import dev.h1s97x.cnbpocket.core.json.CnbJson
 import dev.h1s97x.cnbpocket.core.net.CnbException
 import dev.h1s97x.cnbpocket.core.session.SessionManager
-import dev.h1s97x.cnbpocket.core.store.SecureTokenStore
+import dev.h1s97x.cnbpocket.core.session.SessionSnapshot
 import dev.h1s97x.cnbpocket.core.store.StoredTokens
 import java.security.SecureRandom
 import java.util.Base64
@@ -147,35 +147,36 @@ class OAuthClient {
     }
 }
 
-class OAuthTokenManager(
-    private val tokens: SecureTokenStore,
+class OAuthTokenManager internal constructor(
     private val sessions: SessionManager,
-    private val oauth: OAuthClient,
+    private val refreshTokens: suspend (StoredTokens) -> StoredTokens,
 ) {
+    constructor(sessions: SessionManager, oauth: OAuthClient) : this(sessions, { stored ->
+        oauth.refresh(
+            webBase = requireNotNull(stored.oauthBaseUrl),
+            clientId = requireNotNull(stored.clientId),
+            refreshToken = requireNotNull(stored.refreshToken),
+        ).toStoredTokens(
+            previousRefreshToken = stored.refreshToken,
+            clientId = stored.clientId,
+            oauthBaseUrl = stored.oauthBaseUrl,
+        )
+    })
+
     private val mutex = Mutex()
 
-    suspend fun refresh(hostId: String, generation: Long, failedAccessToken: String): StoredTokens? = mutex.withLock {
-        val session = sessions.current()?.takeIf { it.host.id == hostId && it.generation == generation }
-            ?: return@withLock null
-        val current = tokens.session(hostId) ?: return@withLock null
-        val tokenRevision = tokens.revision(hostId)
-        if (current.accessToken != failedAccessToken) return@withLock current
-        val refreshToken = current.refreshToken ?: return@withLock current
-        val clientId = current.clientId ?: return@withLock current
-        val webBase = current.oauthBaseUrl ?: return@withLock current
+    suspend fun refresh(failed: SessionSnapshot): SessionSnapshot? = mutex.withLock {
+        val current = sessions.snapshot(failed.session) ?: return@withLock null
+        if (current !== failed) return@withLock current
+        if (!current.tokens.isOAuth) return@withLock null
 
-        val response = oauth.refresh(webBase, clientId, refreshToken)
-        if (!sessions.isCurrent(session)) return@withLock null
-        val refreshed = response.toStoredTokens(
-            previousRefreshToken = refreshToken,
-            clientId = clientId,
-            oauthBaseUrl = webBase,
-        )
-        return if (tokens.saveTokensIfUnchanged(hostId, tokenRevision, refreshed)) {
-            refreshed
-        } else {
-            null
+        val refreshed = try {
+            refreshTokens(current.tokens)
+        } catch (_: CnbException.Unauthorized) {
+            sessions.invalidate(current)
+            return@withLock null
         }
+        sessions.replaceTokens(current, refreshed)
     }
 }
 

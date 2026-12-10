@@ -1,22 +1,33 @@
 package dev.h1s97x.cnbpocket.data.repo
 
+import android.net.Uri
 import dev.h1s97x.cnbpocket.core.net.CnbClientFactory
+import dev.h1s97x.cnbpocket.core.net.CnbException
 import dev.h1s97x.cnbpocket.core.net.cnbCall
 import dev.h1s97x.cnbpocket.core.session.CnbSession
+import dev.h1s97x.cnbpocket.data.model.Branch
 import dev.h1s97x.cnbpocket.data.model.BuildLogsResult
 import dev.h1s97x.cnbpocket.data.model.BuildStageResult
 import dev.h1s97x.cnbpocket.data.model.BuildStatusResult
 import dev.h1s97x.cnbpocket.data.model.Issue
 import dev.h1s97x.cnbpocket.data.model.IssueComment
+import dev.h1s97x.cnbpocket.data.model.PatchIssueCommentForm
+import dev.h1s97x.cnbpocket.data.model.PatchIssueForm
+import dev.h1s97x.cnbpocket.data.model.PostIssueCommentForm
+import dev.h1s97x.cnbpocket.data.model.PostIssueForm
 import dev.h1s97x.cnbpocket.data.model.PullFile
 import dev.h1s97x.cnbpocket.data.model.PullRequest
 import dev.h1s97x.cnbpocket.data.model.RepoCard
+import dev.h1s97x.cnbpocket.data.model.RepoContent
+import dev.h1s97x.cnbpocket.data.model.RepoFile
 import dev.h1s97x.cnbpocket.data.model.Release
+import java.util.Base64
 
 class RepoRepository(
     private val clients: CnbClientFactory,
 ) {
-    private fun api(session: CnbSession) = clients.api(session.host, session)
+    private fun api(session: CnbSession) = clients.api(session)
+    private fun writeApi(session: CnbSession) = clients.writeApi(session)
 
     suspend fun repository(session: CnbSession, repo: String): RepoCard =
         cnbCall { api(session).repository(repo) }
@@ -30,6 +41,73 @@ class RepoRepository(
     ): List<Issue> = cnbCall {
         api(session).issues(repo = repo, state = state, page = page, pageSize = pageSize)
     }
+
+    /** 跨仓库的「我创建的 / 分配给我的」Issue。 */
+    suspend fun myIssues(
+        session: CnbSession,
+        filter: String = "assigned",
+        state: String? = null,
+        page: Int = 1,
+        pageSize: Int = 30,
+    ): List<Issue> = cnbCall {
+        api(session).myIssues(page = page, pageSize = pageSize, filter = filter, state = state)
+    }
+
+    suspend fun createIssue(session: CnbSession, repo: String, title: String, body: String): Issue = cnbCall {
+        writeApi(session).createIssue(repo, PostIssueForm(title = title, body = body))
+    }
+
+    /**
+     * CNB 要求 state 与 state_reason 同时给出或同时省略，
+     * 只给一个会被服务端拒绝，所以这里提前拦下。
+     */
+    suspend fun updateIssue(
+        session: CnbSession,
+        repo: String,
+        number: String,
+        title: String? = null,
+        body: String? = null,
+        state: String? = null,
+        stateReason: String? = null,
+    ): Issue {
+        if ((state == null) != (stateReason == null)) {
+            throw CnbException.InvalidInput("修改状态时必须同时给出状态和原因。")
+        }
+        if (state != null && state !in ISSUE_STATES) throw CnbException.InvalidInput("不支持的 Issue 状态：$state")
+        if (stateReason != null && stateReason !in STATE_REASONS) {
+            throw CnbException.InvalidInput("不支持的状态原因：$stateReason")
+        }
+        if (title == null && body == null && state == null) {
+            throw CnbException.InvalidInput("没有要修改的内容。")
+        }
+        return cnbCall {
+            writeApi(session).updateIssue(
+                repo = repo,
+                number = number,
+                form = PatchIssueForm(title = title, body = body, state = state, stateReason = stateReason),
+            )
+        }
+    }
+
+    suspend fun addIssueComment(session: CnbSession, repo: String, number: String, body: String): IssueComment =
+        cnbCall { writeApi(session).createIssueComment(repo, number, PostIssueCommentForm(body)) }
+
+    suspend fun editIssueComment(
+        session: CnbSession,
+        repo: String,
+        number: String,
+        commentId: String,
+        body: String,
+    ): IssueComment = cnbCall {
+        writeApi(session).updateIssueComment(repo, number, commentId, PatchIssueCommentForm(body))
+    }
+
+    suspend fun issueComment(
+        session: CnbSession,
+        repo: String,
+        number: String,
+        commentId: String,
+    ): IssueComment = cnbCall { api(session).issueComment(repo, number, commentId) }
 
     suspend fun issue(session: CnbSession, repo: String, number: String): Issue = cnbCall {
         api(session).issue(repo = repo, number = number)
@@ -94,5 +172,73 @@ class RepoRepository(
         stageId: String,
     ): BuildStageResult = cnbCall {
         api(session).stageLog(repo = repo, sn = sn, pipelineId = pipelineId, stageId = stageId)
+    }
+
+    suspend fun branches(
+        session: CnbSession,
+        repo: String,
+        page: Int = 1,
+        pageSize: Int = 50,
+        query: String? = null,
+    ): List<Branch> = cnbCall {
+        api(session).branches(repo = repo, page = page, pageSize = pageSize, query = query)
+    }
+
+    /** path 为空表示仓库根目录。 */
+    suspend fun contents(
+        session: CnbSession,
+        repo: String,
+        path: String? = null,
+        ref: String? = null,
+    ): RepoContent = cnbCall {
+        val api = api(session)
+        if (path.isNullOrBlank()) api.rootContents(repo, ref) else api.pathContents(repo, encodePath(path), ref)
+    }
+
+    suspend fun file(session: CnbSession, repo: String, path: String, ref: String? = null): RepoFile = cnbCall {
+        decodeFile(api(session).pathContents(repo, encodePath(path), ref))
+    }
+
+    /** file_path 是通配路径段：保留斜杠、逐段编码，否则空格等字符会让 URL 解析失败。 */
+    private fun encodePath(path: String): String =
+        path.split('/').filter { it.isNotEmpty() }.joinToString("/") { Uri.encode(it) }
+
+    private fun decodeFile(content: RepoContent): RepoFile {
+        val path = content.path
+        val size = content.lfsSize ?: content.size
+        when (content.type) {
+            "lfs" -> return RepoFile(path, size, null, unsupportedReason = "这是 LFS 文件，暂不支持预览。")
+            "tree" -> return RepoFile(path, size, null, unsupportedReason = "这是目录。")
+            "empty" -> return RepoFile(path, size, null, unsupportedReason = "这个文件是空的。")
+        }
+        if (size > MAX_PREVIEW_BYTES) {
+            return RepoFile(path, size, null, unsupportedReason = "文件超过 ${MAX_PREVIEW_BYTES / 1024} KB，暂不支持预览。")
+        }
+        val encoded = content.content
+        if (encoded.isNullOrEmpty()) return RepoFile(path, size, null, unsupportedReason = "这个文件没有内容。")
+        val bytes = try {
+            Base64.getDecoder().decode(encoded)
+        } catch (_: IllegalArgumentException) {
+            return RepoFile(path, size, null, unsupportedReason = "文件内容无法解码。")
+        }
+        if (bytes.take(BINARY_SNIFF_BYTES).any { it == 0.toByte() }) {
+            return RepoFile(path, size, null, unsupportedReason = "看起来是二进制文件，暂不支持预览。")
+        }
+        val text = bytes.decodeToString()
+        val truncated = text.length > MAX_PREVIEW_CHARS
+        return RepoFile(
+            path = path,
+            size = size,
+            text = if (truncated) text.take(MAX_PREVIEW_CHARS) else text,
+            truncated = truncated,
+        )
+    }
+
+    private companion object {
+        const val MAX_PREVIEW_BYTES = 512L * 1024
+        const val MAX_PREVIEW_CHARS = 120_000
+        const val BINARY_SNIFF_BYTES = 4096
+        val ISSUE_STATES = setOf("open", "closed")
+        val STATE_REASONS = setOf("completed", "not_planned", "reopened")
     }
 }

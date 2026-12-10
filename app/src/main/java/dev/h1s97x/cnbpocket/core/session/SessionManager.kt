@@ -3,43 +3,93 @@ package dev.h1s97x.cnbpocket.core.session
 import dev.h1s97x.cnbpocket.core.CnbHost
 import dev.h1s97x.cnbpocket.core.store.SecureTokenStore
 import dev.h1s97x.cnbpocket.core.store.SettingsStore
+import dev.h1s97x.cnbpocket.core.store.StoredTokens
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 data class CnbSession(val host: CnbHost, val generation: Long)
 
-class SessionManager(
-    private val settings: SettingsStore,
-    private val tokens: SecureTokenStore,
-) {
-    private var generation = 0L
-    private val _session = MutableStateFlow(restore())
+class SessionSnapshot internal constructor(
+    val session: CnbSession,
+    val tokens: StoredTokens,
+    val revision: Long,
+)
 
+class SessionManager internal constructor(
+    initialHost: CnbHost,
+    initialTokens: StoredTokens?,
+    private val persist: (CnbHost, StoredTokens) -> Unit,
+    private val clear: (String) -> Unit,
+) {
+    constructor(settings: SettingsStore, tokens: SecureTokenStore) : this(
+        initialHost = settings.host(),
+        initialTokens = tokens.session(settings.host().id),
+        persist = { host, stored ->
+            tokens.saveTokens(host.id, stored)
+            settings.saveHost(host)
+        },
+        clear = tokens::clear,
+    )
+
+    private var generation = 0L
+    private var loginAttempt = 0L
+    private var active = initialTokens?.takeIf { it.isUsable }?.let {
+        SessionSnapshot(CnbSession(initialHost, generation), it, 0L)
+    }
+    private val _session = MutableStateFlow(active?.session)
     val session = _session.asStateFlow()
 
     @Synchronized
-    fun current(): CnbSession? = _session.value
+    fun current(): CnbSession? = active?.session
 
     @Synchronized
-    fun isCurrent(session: CnbSession): Boolean = _session.value == session
+    fun isCurrent(session: CnbSession): Boolean = active?.session == session
 
     @Synchronized
-    fun activate(host: CnbHost): CnbSession {
-        settings.saveHost(host)
-        return CnbSession(host, ++generation).also { _session.value = it }
+    fun snapshot(): SessionSnapshot? = active
+
+    @Synchronized
+    fun snapshot(session: CnbSession): SessionSnapshot? = active?.takeIf { it.session == session }
+
+    @Synchronized
+    fun beginLogin(): Long = ++loginAttempt
+
+    @Synchronized
+    fun activate(host: CnbHost, tokens: StoredTokens, attempt: Long): CnbSession? {
+        if (attempt != loginAttempt) return null
+        persist(host, tokens)
+        loginAttempt++
+        val session = CnbSession(host, ++generation)
+        active = SessionSnapshot(session, tokens, 0L)
+        _session.value = session
+        return session
     }
 
     @Synchronized
-    fun invalidate(hostId: String, generation: Long? = null) {
-        val current = _session.value ?: return
-        if (current.host.id == hostId && (generation == null || current.generation == generation)) {
-            this.generation++
-            _session.value = null
-        }
+    fun replaceTokens(expected: SessionSnapshot, tokens: StoredTokens): SessionSnapshot? {
+        if (active !== expected) return null
+        persist(expected.session.host, tokens)
+        return SessionSnapshot(expected.session, tokens, expected.revision + 1).also { active = it }
     }
 
-    private fun restore(): CnbSession? {
-        val host = settings.host()
-        return if (tokens.session(host.id)?.isUsable == true) CnbSession(host, 0L) else null
+    @Synchronized
+    fun invalidate(expected: SessionSnapshot): Boolean {
+        if (active !== expected) return false
+        clear(expected.session.host.id)
+        active = null
+        generation++
+        _session.value = null
+        return true
+    }
+
+    @Synchronized
+    fun signOut(): SessionSnapshot? {
+        loginAttempt++
+        val previous = active
+        if (previous != null) clear(previous.session.host.id)
+        active = null
+        generation++
+        _session.value = null
+        return previous
     }
 }

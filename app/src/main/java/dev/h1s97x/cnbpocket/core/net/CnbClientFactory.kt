@@ -9,9 +9,9 @@ import dev.h1s97x.cnbpocket.core.oauth.OAuthClient
 import dev.h1s97x.cnbpocket.core.oauth.OAuthTokenManager
 import dev.h1s97x.cnbpocket.core.session.CnbSession
 import dev.h1s97x.cnbpocket.core.session.SessionManager
-import dev.h1s97x.cnbpocket.core.store.SecureTokenStore
+import dev.h1s97x.cnbpocket.data.model.CnbUser
 import java.io.File
-import java.util.concurrent.ConcurrentHashMap
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 import okhttp3.Cache
 import okhttp3.MediaType.Companion.toMediaType
@@ -19,69 +19,97 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 
-/**
- * 按实例缓存 Retrofit。令牌是每次请求实时从 [SecureTokenStore] 读的，
- * 所以换令牌不用重建客户端；切实例或退出登录时调 [invalidate]。
- */
 class CnbClientFactory(
-    private val context: Context,
-    private val tokens: SecureTokenStore,
+    context: Context,
     private val sessions: SessionManager,
-    private val oauth: OAuthClient,
+    oauth: OAuthClient,
 ) {
+    private class SessionClient(val session: CnbSession, val http: OkHttpClient, val api: CnbApi)
 
-    private val apis = ConcurrentHashMap<String, CnbApi>()
-    private val downloadApis = ConcurrentHashMap<String, CnbApi>()
-    private val httpClients = ConcurrentHashMap<String, OkHttpClient>()
+    private val clients = mutableMapOf<String, SessionClient>()
     private val cache = Cache(File(context.cacheDir, "http"), MAX_CACHE_BYTES)
+    private val authenticator = OAuthAuthenticator(sessions, OAuthTokenManager(sessions, oauth))
 
     @Synchronized
-    fun api(host: CnbHost, session: CnbSession? = null): CnbApi {
-        val key = "api:${host.id}:${session?.generation ?: "login"}"
-        return apis.getOrPut(key) { build(key, host, session) }
-    }
+    fun api(session: CnbSession): CnbApi = client(session, streaming = false, write = false)
 
     @Synchronized
-    fun downloadApi(host: CnbHost, session: CnbSession): CnbApi {
-        val key = "download:${host.id}:${session.generation}"
-        return downloadApis.getOrPut(key) { build(key, host, session, streaming = true) }
+    fun downloadApi(session: CnbSession): CnbApi = client(session, streaming = true, write = false)
+
+    /** 写操作用：关掉连接失败重试与重定向，避免 POST 被自动重放造成重复提交。 */
+    @Synchronized
+    fun writeApi(session: CnbSession): CnbApi = client(session, streaming = false, write = true)
+
+    suspend fun validateCredentials(host: CnbHost, token: String): CnbUser {
+        val client = clientBuilder(streaming = false)
+            .addInterceptor { chain ->
+                chain.proceed(chain.request().newBuilder()
+                    .header("Accept", "application/json")
+                    .header("Authorization", "Bearer $token")
+                    .build())
+            }
+            .build()
+        return try {
+            createApi(host, client).currentUser()
+        } finally {
+            close(client)
+        }
     }
 
     @Synchronized
     fun invalidate() {
-        apis.clear()
-        downloadApis.clear()
-        httpClients.values.toList().also { httpClients.clear() }.forEach { client ->
-            client.dispatcher.cancelAll()
-            client.dispatcher.executorService.shutdown()
-            client.connectionPool.evictAll()
+        val obsolete = clients.filterValues { !sessions.isCurrent(it.session) }
+        obsolete.forEach { (key, client) ->
+            clients.remove(key)
+            close(client.http)
         }
     }
 
-    private fun build(key: String, host: CnbHost, session: CnbSession?, streaming: Boolean = false): CnbApi {
-        val logging = HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BASIC
-            redactHeader("Authorization")
+    private fun client(session: CnbSession, streaming: Boolean, write: Boolean): CnbApi {
+        invalidate()
+        if (!sessions.isCurrent(session)) throw IOException("会话已失效，请重新登录。")
+        val key = "${session.host.id}:${session.generation}:$streaming:$write"
+        return clients.getOrPut(key) {
+            val http = clientBuilder(streaming)
+                .apply { if (!streaming && !write) cache(cache) }
+                .apply {
+                    if (write) {
+                        retryOnConnectionFailure(false)
+                        followRedirects(false)
+                        followSslRedirects(false)
+                    }
+                }
+                .addInterceptor(AuthInterceptor(sessions, session))
+                .authenticator(authenticator)
+                .build()
+            SessionClient(session, http, createApi(session.host, http))
+        }.api
+    }
+
+    private fun clientBuilder(streaming: Boolean): OkHttpClient.Builder = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .apply { if (!streaming) callTimeout(60, TimeUnit.SECONDS) }
+        .apply {
+            if (BuildConfig.DEBUG) {
+                addInterceptor(HttpLoggingInterceptor().apply {
+                    level = HttpLoggingInterceptor.Level.BASIC
+                    redactHeader("Authorization")
+                })
+            }
         }
 
-        val client = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .apply { if (!streaming) callTimeout(60, TimeUnit.SECONDS) }
-            .apply { if (!streaming) cache(cache) }
-            .addInterceptor(AuthInterceptor(tokens, host.id, session?.generation))
-            .authenticator(OAuthAuthenticator(tokens, sessions, OAuthTokenManager(tokens, sessions, oauth)))
-            .apply { if (BuildConfig.DEBUG) addInterceptor(logging) }
-            .build()
+    private fun createApi(host: CnbHost, client: OkHttpClient): CnbApi = Retrofit.Builder()
+        .baseUrl(host.apiBase)
+        .client(client)
+        .addConverterFactory(CnbJson.asConverterFactory(JSON_MEDIA_TYPE))
+        .build()
+        .create(CnbApi::class.java)
 
-        val api = Retrofit.Builder()
-            .baseUrl(host.apiBase)
-            .client(client)
-            .addConverterFactory(CnbJson.asConverterFactory(JSON_MEDIA_TYPE))
-            .build()
-            .create(CnbApi::class.java)
-        httpClients[key] = client
-        return api
+    private fun close(client: OkHttpClient) {
+        client.dispatcher.cancelAll()
+        client.dispatcher.executorService.shutdown()
+        client.connectionPool.evictAll()
     }
 
     private companion object {

@@ -1,22 +1,31 @@
 package dev.h1s97x.cnbpocket.core.net
 
+import dev.h1s97x.cnbpocket.data.model.Branch
 import dev.h1s97x.cnbpocket.data.model.BuildLogsResult
 import dev.h1s97x.cnbpocket.data.model.BuildStageResult
 import dev.h1s97x.cnbpocket.data.model.BuildStatusResult
 import dev.h1s97x.cnbpocket.data.model.CnbUser
 import dev.h1s97x.cnbpocket.data.model.Issue
 import dev.h1s97x.cnbpocket.data.model.IssueComment
+import dev.h1s97x.cnbpocket.data.model.PatchIssueCommentForm
+import dev.h1s97x.cnbpocket.data.model.PatchIssueForm
+import dev.h1s97x.cnbpocket.data.model.PostIssueCommentForm
+import dev.h1s97x.cnbpocket.data.model.PostIssueForm
 import dev.h1s97x.cnbpocket.data.model.PullFile
 import dev.h1s97x.cnbpocket.data.model.PullRequest
 import dev.h1s97x.cnbpocket.data.model.RankLanguageList
 import dev.h1s97x.cnbpocket.data.model.RankResult
 import dev.h1s97x.cnbpocket.data.model.RepoCard
+import dev.h1s97x.cnbpocket.data.model.RepoContent
 import dev.h1s97x.cnbpocket.data.model.RepoEvent
 import dev.h1s97x.cnbpocket.data.model.Release
 import dev.h1s97x.cnbpocket.data.model.TokenInfo
 import okhttp3.ResponseBody
 import retrofit2.Response
+import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.PATCH
+import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 import retrofit2.http.Streaming
@@ -82,10 +91,33 @@ interface CnbApi {
         @Query("order_by") orderBy: String = "-updated_at",
     ): List<Issue>
 
+    /** 跨仓库的「我创建的 / 分配给我的」Issue，返回体带 repo 字段。 */
+    @GET("user/issues")
+    suspend fun myIssues(
+        @Query("page") page: Int = 1,
+        @Query("page_size") pageSize: Int = 30,
+        @Query("filter") filter: String = "assigned",
+        @Query("state") state: String? = null,
+        @Query("order_by") orderBy: String = "-last_acted_at",
+    ): List<Issue>
+
     @GET("{repo}/-/issues/{number}")
     suspend fun issue(
         @Path("repo", encoded = true) repo: String,
         @Path("number") number: String,
+    ): Issue
+
+    @POST("{repo}/-/issues")
+    suspend fun createIssue(
+        @Path("repo", encoded = true) repo: String,
+        @Body form: PostIssueForm,
+    ): Issue
+
+    @PATCH("{repo}/-/issues/{number}")
+    suspend fun updateIssue(
+        @Path("repo", encoded = true) repo: String,
+        @Path("number") number: String,
+        @Body form: PatchIssueForm,
     ): Issue
 
     @GET("{repo}/-/issues/{number}/comments")
@@ -95,6 +127,28 @@ interface CnbApi {
         @Query("page") page: Int = 1,
         @Query("page_size") pageSize: Int = 30,
     ): List<IssueComment>
+
+    @GET("{repo}/-/issues/{number}/comments/{comment_id}")
+    suspend fun issueComment(
+        @Path("repo", encoded = true) repo: String,
+        @Path("number") number: String,
+        @Path("comment_id") commentId: String,
+    ): IssueComment
+
+    @POST("{repo}/-/issues/{number}/comments")
+    suspend fun createIssueComment(
+        @Path("repo", encoded = true) repo: String,
+        @Path("number") number: String,
+        @Body form: PostIssueCommentForm,
+    ): IssueComment
+
+    @PATCH("{repo}/-/issues/{number}/comments/{comment_id}")
+    suspend fun updateIssueComment(
+        @Path("repo", encoded = true) repo: String,
+        @Path("number") number: String,
+        @Path("comment_id") commentId: String,
+        @Body form: PatchIssueCommentForm,
+    ): IssueComment
 
     @GET("{repo}/-/pulls")
     suspend fun pulls(
@@ -124,6 +178,27 @@ interface CnbApi {
         @Query("page") page: Int = 1,
         @Query("page_size") pageSize: Int = 30,
     ): List<IssueComment>
+
+    @GET("{repo}/-/git/branches")
+    suspend fun branches(
+        @Path("repo", encoded = true) repo: String,
+        @Query("page") page: Int = 1,
+        @Query("page_size") pageSize: Int = 50,
+        @Query("query") query: String? = null,
+    ): List<Branch>
+
+    @GET("{repo}/-/git/contents")
+    suspend fun rootContents(
+        @Path("repo", encoded = true) repo: String,
+        @Query("ref") ref: String? = null,
+    ): RepoContent
+
+    @GET("{repo}/-/git/contents/{file_path}")
+    suspend fun pathContents(
+        @Path("repo", encoded = true) repo: String,
+        @Path("file_path", encoded = true) filePath: String,
+        @Query("ref") ref: String? = null,
+    ): RepoContent
 
     @GET("{repo}/-/build/logs")
     suspend fun buildHistory(

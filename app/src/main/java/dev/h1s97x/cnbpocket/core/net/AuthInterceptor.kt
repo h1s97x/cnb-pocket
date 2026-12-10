@@ -1,20 +1,23 @@
 package dev.h1s97x.cnbpocket.core.net
 
-import dev.h1s97x.cnbpocket.core.store.SecureTokenStore
+import dev.h1s97x.cnbpocket.core.session.CnbSession
+import dev.h1s97x.cnbpocket.core.session.SessionManager
+import dev.h1s97x.cnbpocket.core.session.SessionSnapshot
+import java.io.IOException
 import okhttp3.Interceptor
 import okhttp3.Response
 
 class AuthInterceptor(
-    private val tokens: SecureTokenStore,
-    private val hostId: String,
-    private val sessionGeneration: Long?,
+    private val sessions: SessionManager,
+    private val session: CnbSession,
 ) : Interceptor {
-
     override fun intercept(chain: Interceptor.Chain): Response {
-        val builder = chain.request().newBuilder()
+        val snapshot = sessions.snapshot(session) ?: throw IOException("会话已失效，请重新登录。")
+        val request = chain.request().newBuilder()
             .header("Accept", "application/json")
-            .tag(CnbRequestHost::class.java, CnbRequestHost(hostId, sessionGeneration))
-        tokens.token(hostId)?.let { builder.header("Authorization", "Bearer $it") }
-        return chain.proceed(builder.build())
+            .header("Authorization", "Bearer ${snapshot.tokens.accessToken}")
+            .tag(SessionSnapshot::class.java, snapshot)
+            .build()
+        return chain.proceed(request)
     }
 }

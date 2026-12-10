@@ -17,7 +17,25 @@ class FeedRepository(
         page: Int = 1,
         pageSize: Int = 30,
         search: String? = null,
-    ): List<RepoCard> = cnbCall { clients.api(session.host, session).myRepos(page = page, pageSize = pageSize, search = search) }
+        role: String = "Owner",
+        orderBy: String = "last_updated_at",
+        desc: Boolean = true,
+    ): List<RepoCard> = cnbCall {
+        clients.api(session).myRepos(
+            page = page,
+            pageSize = pageSize,
+            search = search,
+            role = role,
+            orderBy = orderBy,
+            desc = desc,
+        )
+    }
+
+    suspend fun starredRepos(
+        session: CnbSession,
+        page: Int = 1,
+        pageSize: Int = 30,
+    ): List<RepoCard> = cnbCall { clients.api(session).starredRepos(page = page, pageSize = pageSize) }
 
     suspend fun rank(
         session: CnbSession,
@@ -25,7 +43,7 @@ class FeedRepository(
         topN: Int = 30,
         language: String? = null,
     ): RankResult = cnbCall {
-        val api = clients.api(session.host, session)
+        val api = clients.api(session)
         when (period) {
             RankPeriod.DAILY -> api.rankDaily(topN = topN, language = language)
             RankPeriod.WEEKLY -> api.rankWeekly(topN = topN, language = language)
@@ -33,7 +51,7 @@ class FeedRepository(
     }
 
     suspend fun rankLanguages(session: CnbSession): RankLanguageList =
-        cnbCall { clients.api(session.host, session).rankLanguages() }
+        cnbCall { clients.api(session).rankLanguages() }
 
     enum class RankPeriod { DAILY, WEEKLY }
 }

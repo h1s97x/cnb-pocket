@@ -27,7 +27,7 @@ class ActivityRepository(
     private val reads: ActivityReadStore,
 ) {
     suspend fun feed(session: CnbSession): ActivityFeed = coroutineScope {
-        val api = clients.api(session.host, session)
+        val api = clients.api(session)
         val repos = loadRepos(api)
         val window = LocalDateTime.now(ZoneId.of("Asia/Shanghai"))
             .format(DateTimeFormatter.ofPattern("yyyy-MM-dd-H"))
