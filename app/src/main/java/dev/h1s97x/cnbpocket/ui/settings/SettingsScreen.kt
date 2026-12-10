@@ -44,6 +44,7 @@ fun SettingsScreen(
     auth: AuthRepository,
     onBack: () -> Unit,
     onOpenLogin: () -> Unit,
+    onOpenDownloads: () -> Unit,
     viewModel: SettingsViewModel = viewModel(factory = viewModelFactory {
         initializer { SettingsViewModel(auth) }
     }),
@@ -172,6 +173,20 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+
+            SettingsGroup(title = "下载") {
+                Text(
+                    "Release 附件下载在应用内进行，离开页面不会中断；记录按实例和账号隔离。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(
+                    onClick = onOpenDownloads,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("下载记录与清理", fontWeight = FontWeight.Bold)
                 }
             }
 

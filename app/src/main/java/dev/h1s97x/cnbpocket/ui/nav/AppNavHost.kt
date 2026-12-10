@@ -17,6 +17,7 @@ import dev.h1s97x.cnbpocket.ui.activity.ActivityWatchScreen
 import dev.h1s97x.cnbpocket.ui.build.BuildDetailScreen
 import dev.h1s97x.cnbpocket.ui.build.BuildListScreen
 import dev.h1s97x.cnbpocket.ui.code.CodeBrowserScreen
+import dev.h1s97x.cnbpocket.ui.download.DownloadsScreen
 import dev.h1s97x.cnbpocket.ui.home.HomeScreen
 import dev.h1s97x.cnbpocket.ui.login.LoginScreen
 import dev.h1s97x.cnbpocket.ui.pull.PullDetailScreen
@@ -49,6 +50,7 @@ object Route {
     const val BUILD_DETAIL = "repository/{repo}/builds/{sn}"
     const val RELEASE_LIST = "repository/{repo}/releases"
     const val RELEASE_DETAIL = "repository/{repo}/releases/{releaseId}"
+    const val DOWNLOADS = "downloads"
 
     /** 编辑页保存成功后，让上一个页面刷新用。 */
     const val KEY_REFRESH = "refresh"
@@ -176,6 +178,15 @@ fun AppNavHost(
                                 launchSingleTop = true
                             }
                         },
+                        onOpenDownloads = { nav.navigate(Route.DOWNLOADS) },
+                    )
+                }
+                composable(Route.DOWNLOADS) {
+                    DownloadsScreen(
+                        session = activeSession,
+                        username = container.auth.username(),
+                        downloads = container.downloads,
+                        onBack = { nav.popBackStack() },
                     )
                 }
                 composable(
@@ -231,7 +242,8 @@ fun AppNavHost(
                         repoPath = entry.arguments?.getString("repo").orEmpty(),
                         releaseId = entry.arguments?.getString("releaseId").orEmpty(),
                         repositories = container.repos,
-                        downloader = container.releaseDownloads,
+                        downloads = container.downloads,
+                        username = container.auth.username(),
                         onBack = { nav.popBackStack() },
                     )
                 }

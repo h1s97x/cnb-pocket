@@ -1,8 +1,5 @@
 package dev.h1s97x.cnbpocket.ui.release
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,9 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -45,17 +38,21 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.h1s97x.cnbpocket.core.session.CnbSession
+import dev.h1s97x.cnbpocket.data.model.DownloadTask
 import dev.h1s97x.cnbpocket.data.model.Release
 import dev.h1s97x.cnbpocket.data.model.ReleaseAsset
-import dev.h1s97x.cnbpocket.data.repo.ReleaseAssetDownloader
+import dev.h1s97x.cnbpocket.data.repo.DownloadManager
 import dev.h1s97x.cnbpocket.data.repo.RepoRepository
 import dev.h1s97x.cnbpocket.ui.components.AsyncContent
 import dev.h1s97x.cnbpocket.ui.components.DetailCard
 import dev.h1s97x.cnbpocket.ui.components.EmptyBox
-import dev.h1s97x.cnbpocket.ui.components.ErrorText
 import dev.h1s97x.cnbpocket.ui.components.LoadMoreRow
 import dev.h1s97x.cnbpocket.ui.components.SectionHeading
 import dev.h1s97x.cnbpocket.ui.components.StatusChip
+import dev.h1s97x.cnbpocket.ui.download.DownloadActions
+import dev.h1s97x.cnbpocket.ui.download.DownloadProgress
+import dev.h1s97x.cnbpocket.ui.download.openDownload
+import dev.h1s97x.cnbpocket.ui.download.rememberExporter
 import dev.h1s97x.cnbpocket.ui.theme.CnbMono
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -186,29 +183,18 @@ fun ReleaseDetailScreen(
     repoPath: String,
     releaseId: String,
     repositories: RepoRepository,
-    downloader: ReleaseAssetDownloader,
+    downloads: DownloadManager,
+    username: String?,
     onBack: () -> Unit,
     viewModel: ReleaseDetailViewModel = viewModel(factory = viewModelFactory {
-        initializer { ReleaseDetailViewModel(session, repoPath, releaseId, repositories, downloader) }
+        initializer { ReleaseDetailViewModel(session, repoPath, releaseId, repositories) }
     }),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val tasks by downloads.tasks.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val browser = LocalUriHandler.current
-
-    LaunchedEffect(state.openedAsset) {
-        state.openedAsset?.let { opened ->
-            val intent = Intent(Intent.ACTION_VIEW)
-                .setDataAndType(opened.uri, opened.mimeType)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            try {
-                context.startActivity(Intent.createChooser(intent, "打开 Release 附件"))
-            } catch (_: ActivityNotFoundException) {
-                Toast.makeText(context, "没有能打开这类文件的应用。", Toast.LENGTH_LONG).show()
-            }
-            viewModel.onFileOpened()
-        }
-    }
+    val export = rememberExporter()
 
     Scaffold(
         topBar = {
@@ -282,25 +268,40 @@ fun ReleaseDetailScreen(
                 }
 
                 item { SectionHeading("附件 · ${release.assets.size}") }
-                state.downloadError?.let { error ->
+                if (username.isNullOrBlank()) {
                     item {
-                        DetailCard {
-                            ErrorText(error)
-                            state.failedAsset?.let { asset ->
-                                TextButton(onClick = { viewModel.download(asset) }) { Text("重试下载") }
-                            }
-                        }
+                        Text(
+                            "无法确认当前账号，下载已停用。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
                     }
                 }
                 if (release.assets.isEmpty()) {
                     item { EmptyBox("这个 Release 没有附件。") }
                 }
                 items(release.assets, key = { it.id.ifBlank { it.name } }) { asset ->
+                    val task = tasks.firstOrNull {
+                        it.hostId == session.host.id &&
+                            it.username == username &&
+                            it.repoPath == repoPath &&
+                            it.releaseId == releaseId &&
+                            it.assetId == asset.id.ifBlank { asset.name }
+                    }
                     ReleaseAssetCard(
                         asset = asset,
-                        downloading = state.downloadingAssetId == asset.id.ifBlank { asset.name },
-                        downloadEnabled = state.downloadingAssetId == null,
-                        onDownload = { viewModel.download(asset) },
+                        task = task,
+                        canDownload = !username.isNullOrBlank(),
+                        onDownload = { username?.let { downloads.start(session, it, repoPath, releaseId, asset) } },
+                        onCancel = { task?.let { downloads.cancel(it.id) } },
+                        onRetry = { task?.let { downloads.retry(session, it.id) } },
+                        onOpen = {
+                            task?.let { current ->
+                                downloads.uriFor(current)?.let { openDownload(context, it, asset.mimeType) }
+                            }
+                        },
+                        onExport = { task?.let(export) },
+                        onRemove = { task?.let { downloads.remove(it.id) } },
                         onOpenBrowser = { asset.browserUrl?.let(browser::openUri) },
                     )
                 }
@@ -312,9 +313,14 @@ fun ReleaseDetailScreen(
 @Composable
 private fun ReleaseAssetCard(
     asset: ReleaseAsset,
-    downloading: Boolean,
-    downloadEnabled: Boolean,
+    task: DownloadTask?,
+    canDownload: Boolean,
     onDownload: () -> Unit,
+    onCancel: () -> Unit,
+    onRetry: () -> Unit,
+    onOpen: () -> Unit,
+    onExport: () -> Unit,
+    onRemove: () -> Unit,
     onOpenBrowser: () -> Unit,
 ) {
     DetailCard {
@@ -336,22 +342,26 @@ private fun ReleaseAssetCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Button(onClick = onDownload, enabled = downloadEnabled) {
-                if (downloading) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Text("下载中…", modifier = Modifier.padding(start = 8.dp))
-                } else {
-                    Text("下载并打开")
+        if (task == null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(onClick = onDownload, enabled = canDownload) { Text("下载") }
+                if (asset.browserUrl != null) {
+                    TextButton(onClick = onOpenBrowser) { Text("浏览器下载") }
                 }
             }
-            if (asset.browserUrl != null) {
-                TextButton(onClick = onOpenBrowser, enabled = downloadEnabled) { Text("浏览器下载") }
-            }
+        } else {
+            DownloadProgress(task)
+            DownloadActions(
+                task = task,
+                onCancel = onCancel,
+                onRetry = onRetry,
+                onOpen = onOpen,
+                onExport = onExport,
+                onRemove = onRemove,
+            )
         }
     }
 }

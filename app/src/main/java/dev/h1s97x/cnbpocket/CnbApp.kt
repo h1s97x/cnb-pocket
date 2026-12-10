@@ -6,12 +6,14 @@ import dev.h1s97x.cnbpocket.core.oauth.OAuthClient
 import dev.h1s97x.cnbpocket.core.session.SessionManager
 import dev.h1s97x.cnbpocket.core.store.ActivityReadStore
 import dev.h1s97x.cnbpocket.core.store.ActivityWatchStore
+import dev.h1s97x.cnbpocket.core.store.DownloadRecordStore
 import dev.h1s97x.cnbpocket.core.store.IssueDraftStore
 import dev.h1s97x.cnbpocket.core.store.PullViewedStore
 import dev.h1s97x.cnbpocket.core.store.SecureTokenStore
 import dev.h1s97x.cnbpocket.core.store.SettingsStore
 import dev.h1s97x.cnbpocket.data.repo.ActivityRepository
 import dev.h1s97x.cnbpocket.data.repo.AuthRepository
+import dev.h1s97x.cnbpocket.data.repo.DownloadManager
 import dev.h1s97x.cnbpocket.data.repo.FeedRepository
 import dev.h1s97x.cnbpocket.data.repo.ReleaseAssetDownloader
 import dev.h1s97x.cnbpocket.data.repo.RepoRepository
@@ -43,7 +45,7 @@ class AppContainer(app: Application) {
     val auth = AuthRepository(settings, tokens, sessions, clients, oauth)
     val feed = FeedRepository(clients)
     val repos = RepoRepository(clients)
-    val releaseDownloads = ReleaseAssetDownloader(app, clients)
+    val downloads = DownloadManager(ReleaseAssetDownloader(app, clients), DownloadRecordStore(app))
     val activity = ActivityRepository(clients, readStore, activityWatch)
     val issueDrafts = IssueDraftStore(app)
     val pullViewed = PullViewedStore(app)
