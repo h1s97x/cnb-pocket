@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,6 +48,7 @@ import dev.h1s97x.cnbpocket.ui.components.EmptyBox
 import dev.h1s97x.cnbpocket.ui.components.LabelFlow
 import dev.h1s97x.cnbpocket.ui.components.LoadMoreRow
 import dev.h1s97x.cnbpocket.ui.components.StatusChip
+import dev.h1s97x.cnbpocket.ui.components.TopBarTitle
 import dev.h1s97x.cnbpocket.ui.theme.CnbMono
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -82,21 +84,7 @@ fun WorkListScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            type.label,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                        Text(
-                            repoPath,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = CnbMono,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
+                title = { TopBarTitle(type.label, repoPath) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
@@ -169,7 +157,7 @@ private fun WorkListItem(
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick),
     ) {
         Column(
             modifier = Modifier.padding(14.dp),

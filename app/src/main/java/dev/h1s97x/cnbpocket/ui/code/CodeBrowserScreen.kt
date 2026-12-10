@@ -37,7 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -56,6 +56,7 @@ import dev.h1s97x.cnbpocket.ui.components.InlineAsyncContent
 import dev.h1s97x.cnbpocket.ui.components.MarkdownContent
 import dev.h1s97x.cnbpocket.ui.components.SectionHeading
 import dev.h1s97x.cnbpocket.ui.components.StatusChip
+import dev.h1s97x.cnbpocket.ui.components.TopBarTitle
 import dev.h1s97x.cnbpocket.ui.theme.CnbMono
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -78,21 +79,7 @@ fun CodeBrowserScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text(
-                            state.file?.let { "文件预览" } ?: state.path.ifEmpty { "代码与文件" },
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            repoPath,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = CnbMono,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    TopBarTitle(state.file?.let { "文件预览" } ?: state.path.ifEmpty { "代码与文件" }, repoPath)
                 },
                 navigationIcon = {
                     IconButton(onClick = { if (!viewModel.goUp()) onBack() }) {
@@ -201,7 +188,7 @@ private fun EntryRow(entry: TreeEntry, onClick: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),

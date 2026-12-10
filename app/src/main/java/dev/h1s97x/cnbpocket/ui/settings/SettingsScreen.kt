@@ -45,6 +45,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenLogin: () -> Unit,
     onOpenDownloads: () -> Unit,
+    onOpenAbout: () -> Unit,
     viewModel: SettingsViewModel = viewModel(factory = viewModelFactory {
         initializer { SettingsViewModel(auth) }
     }),
@@ -187,6 +188,15 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("下载记录与清理", fontWeight = FontWeight.Bold)
+                }
+            }
+
+            SettingsGroup(title = "关于") {
+                TextButton(
+                    onClick = onOpenAbout,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("关于与许可（隐私说明、第三方组件）", fontWeight = FontWeight.Bold)
                 }
             }
 

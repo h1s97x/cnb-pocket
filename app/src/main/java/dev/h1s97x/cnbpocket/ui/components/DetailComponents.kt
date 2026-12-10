@@ -17,12 +17,48 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.h1s97x.cnbpocket.data.model.Label
 import dev.h1s97x.cnbpocket.ui.UiState
+import dev.h1s97x.cnbpocket.ui.theme.CnbMono
+
+/** 顶栏高度固定，标题区字号缩放封顶，系统大字号下两行标题才不会被裁掉。 */
+@Composable
+fun TopBarTitle(title: String, subtitle: String? = null) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f)),
+    ) {
+        Column {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = CnbMono,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
 
 @Composable
 fun StatusChip(
@@ -107,7 +143,10 @@ fun LoadMoreRow(
     ) {
         when {
             loading -> {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp).semantics { contentDescription = "加载中" },
+                    strokeWidth = 2.dp,
+                )
                 Text("加载中…", modifier = Modifier.padding(start = 8.dp))
             }
             error != null -> TextButton(onClick = onRetry) { Text("加载失败，点此重试") }
@@ -127,7 +166,10 @@ fun <T> InlineAsyncContent(
             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
             horizontalArrangement = Arrangement.Center,
         ) {
-            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp).semantics { contentDescription = "加载中" },
+                strokeWidth = 2.dp,
+            )
         }
         is UiState.Failed -> Column(
             modifier = Modifier.fillMaxWidth(),

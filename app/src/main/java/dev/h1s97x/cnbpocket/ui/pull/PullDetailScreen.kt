@@ -8,10 +8,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -42,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,6 +72,7 @@ import dev.h1s97x.cnbpocket.ui.components.LoadMoreRow
 import dev.h1s97x.cnbpocket.ui.components.MarkdownContent
 import dev.h1s97x.cnbpocket.ui.components.SectionHeading
 import dev.h1s97x.cnbpocket.ui.components.StatusChip
+import dev.h1s97x.cnbpocket.ui.components.TopBarTitle
 import dev.h1s97x.cnbpocket.ui.components.UncertainBanner
 import dev.h1s97x.cnbpocket.ui.components.resolveMarkdownLink
 import dev.h1s97x.cnbpocket.ui.theme.CnbMono
@@ -102,21 +105,7 @@ fun PullDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            "#$number · Pull request",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                        Text(
-                            repoPath,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = CnbMono,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
+                title = { TopBarTitle("#$number · Pull request", repoPath) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
@@ -217,7 +206,7 @@ private fun OverviewTab(
                                 onClick = onOpenMerge,
                                 enabled = blocked == null && !state.mergeSubmitting,
                                 shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f).height(46.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 46.dp),
                             ) {
                                 Text(if (state.mergeSubmitting) "合并中…" else "合并…")
                             }
@@ -225,7 +214,7 @@ private fun OverviewTab(
                                 onClick = onOpenReview,
                                 enabled = !state.reviewSubmitting,
                                 shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f).height(46.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 46.dp),
                             ) {
                                 Text(if (state.reviewSubmitting) "提交中…" else "评审…")
                             }
@@ -366,7 +355,7 @@ private fun DiscussionTab(state: PullDetailUiState, viewModel: PullDetailViewMod
                     onValueChange = viewModel::onCommentChange,
                     label = { Text("评论（支持 Markdown）") },
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth().height(140.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp),
                 )
                 state.commentError?.takeIf { !state.commentUncertain }?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
@@ -378,7 +367,7 @@ private fun DiscussionTab(state: PullDetailUiState, viewModel: PullDetailViewMod
                     onClick = viewModel::submitComment,
                     enabled = !state.commentSubmitting && !state.commentUncertain,
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
                 ) {
                     Text(if (state.commentSubmitting) "发送中…" else "发送评论")
                 }
@@ -491,7 +480,7 @@ private fun FileRow(
 ) {
     DetailCard {
         Row(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onToggle),
+            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onToggle),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -648,10 +637,14 @@ private fun ReviewDialog(
             ) {
                 ReviewEvent.entries.forEach { candidate ->
                     Row(
-                        modifier = Modifier.fillMaxWidth().clickable { event = candidate },
+                        modifier = Modifier.fillMaxWidth().selectable(
+                            selected = event == candidate,
+                            role = Role.RadioButton,
+                            onClick = { event = candidate },
+                        ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = event == candidate, onClick = { event = candidate })
+                        RadioButton(selected = event == candidate, onClick = null)
                         Text(candidate.label)
                     }
                 }
@@ -662,7 +655,7 @@ private fun ReviewDialog(
                         Text(if (event == ReviewEvent.APPROVE) "评审意见（可留空）" else "评审意见")
                     },
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth().height(140.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp),
                 )
                 state.reviewError?.takeIf { !state.reviewUncertain }?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
@@ -722,10 +715,14 @@ private fun MergeDialog(
                 )
                 MergeStyle.entries.forEach { candidate ->
                     Row(
-                        modifier = Modifier.fillMaxWidth().clickable { style = candidate },
+                        modifier = Modifier.fillMaxWidth().selectable(
+                            selected = style == candidate,
+                            role = Role.RadioButton,
+                            onClick = { style = candidate },
+                        ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = style == candidate, onClick = { style = candidate })
+                        RadioButton(selected = style == candidate, onClick = null)
                         Text(candidate.label)
                     }
                 }

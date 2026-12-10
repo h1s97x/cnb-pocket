@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,7 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -46,6 +48,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +75,7 @@ import dev.h1s97x.cnbpocket.ui.components.InlineAsyncContent
 import dev.h1s97x.cnbpocket.ui.components.LoadMoreRow
 import dev.h1s97x.cnbpocket.ui.components.SectionHeading
 import dev.h1s97x.cnbpocket.ui.components.StatusChip
+import dev.h1s97x.cnbpocket.ui.components.TopBarTitle
 import dev.h1s97x.cnbpocket.ui.components.formatDuration
 import dev.h1s97x.cnbpocket.ui.theme.CnbMono
 import kotlinx.coroutines.launch
@@ -91,21 +97,7 @@ fun BuildListScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            "构建历史",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                        Text(
-                            repoPath,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = CnbMono,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
+                title = { TopBarTitle("构建历史", repoPath) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
@@ -157,7 +149,7 @@ private fun BuildRecordCard(
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick),
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -240,21 +232,7 @@ fun BuildDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            "构建 #$sn",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                        Text(
-                            repoPath,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = CnbMono,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
+                title = { TopBarTitle("构建 #$sn", repoPath) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
@@ -344,6 +322,7 @@ fun BuildDetailScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BuildHeaderCard(
     build: BuildStatusResult,
@@ -365,7 +344,10 @@ private fun BuildHeaderCard(
                 style = MaterialTheme.typography.bodyMedium,
             )
             if (polling) {
-                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp).semantics { contentDescription = "正在跟踪构建状态" },
+                    strokeWidth = 2.dp,
+                )
                 Text("跟踪中", style = MaterialTheme.typography.labelSmall)
             }
         }
@@ -389,7 +371,10 @@ private fun BuildHeaderCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             TextButton(onClick = onLocateFailure) { Text("定位失败阶段") }
             record?.buildLogUrl?.takeIf { it.isNotBlank() }?.let { url ->
                 TextButton(onClick = { onOpenUrl(url) }) { Text("网页日志") }
@@ -421,7 +406,7 @@ private fun InfoLine(label: String, value: String) {
             label,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(52.dp),
+            modifier = Modifier.widthIn(min = 52.dp),
         )
         Text(
             value,
@@ -432,6 +417,7 @@ private fun InfoLine(label: String, value: String) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StageLogView(
     log: BuildStageResult,
@@ -473,16 +459,15 @@ private fun StageLogView(
             },
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(
+        Text(
+            "匹配 ${lines.size} / 共 ${log.content.size} 行",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
-                "匹配 ${lines.size} / 共 ${log.content.size} 行",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
             TextButton(
                 onClick = {
                     copyToClipboard(context, lines.joinToString("\n") { it.second })
@@ -520,7 +505,7 @@ private fun StageLogView(
                             fontFamily = CnbMono,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.End,
-                            modifier = Modifier.width(44.dp).padding(end = 8.dp),
+                            modifier = Modifier.widthIn(min = 44.dp).padding(end = 8.dp),
                         )
                         Text(
                             line,
@@ -569,7 +554,7 @@ private fun PipelineCard(
                     } else {
                         MaterialTheme.colorScheme.surfaceContainer
                     },
-                    modifier = Modifier.fillMaxWidth().clickable { onSelectStage(stage) },
+                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onSelectStage(stage) },
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),

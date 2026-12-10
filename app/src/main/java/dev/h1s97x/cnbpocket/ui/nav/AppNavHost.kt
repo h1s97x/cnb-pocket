@@ -24,6 +24,7 @@ import dev.h1s97x.cnbpocket.ui.pull.PullDetailScreen
 import dev.h1s97x.cnbpocket.ui.repository.RepositoryDetailScreen
 import dev.h1s97x.cnbpocket.ui.release.ReleaseDetailScreen
 import dev.h1s97x.cnbpocket.ui.release.ReleaseListScreen
+import dev.h1s97x.cnbpocket.ui.settings.AboutScreen
 import dev.h1s97x.cnbpocket.ui.settings.SettingsScreen
 import dev.h1s97x.cnbpocket.ui.work.IssueDetailScreen
 import dev.h1s97x.cnbpocket.ui.work.IssueEditorMode
@@ -51,6 +52,7 @@ object Route {
     const val RELEASE_LIST = "repository/{repo}/releases"
     const val RELEASE_DETAIL = "repository/{repo}/releases/{releaseId}"
     const val DOWNLOADS = "downloads"
+    const val ABOUT = "about"
 
     /** 编辑页保存成功后，让上一个页面刷新用。 */
     const val KEY_REFRESH = "refresh"
@@ -179,7 +181,11 @@ fun AppNavHost(
                             }
                         },
                         onOpenDownloads = { nav.navigate(Route.DOWNLOADS) },
+                        onOpenAbout = { nav.navigate(Route.ABOUT) },
                     )
+                }
+                composable(Route.ABOUT) {
+                    AboutScreen(onBack = { nav.popBackStack() })
                 }
                 composable(Route.DOWNLOADS) {
                     DownloadsScreen(

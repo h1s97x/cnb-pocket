@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +26,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,7 +39,7 @@ import dev.h1s97x.cnbpocket.core.store.IssueDraftStore
 import dev.h1s97x.cnbpocket.data.repo.AuthRepository
 import dev.h1s97x.cnbpocket.data.repo.RepoRepository
 import dev.h1s97x.cnbpocket.ui.components.UncertainBanner
-import dev.h1s97x.cnbpocket.ui.theme.CnbMono
+import dev.h1s97x.cnbpocket.ui.components.TopBarTitle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,19 +70,7 @@ fun IssueEditorScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text(
-                            mode.label,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                        Text(
-                            listOfNotNull(repoPath, number?.let { "#$it" }).joinToString(" · "),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = CnbMono,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    TopBarTitle(mode.label, listOfNotNull(repoPath, number?.let { "#$it" }).joinToString(" · "))
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -96,7 +86,7 @@ fun IssueEditorScreen(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
             ) {
-                CircularProgressIndicator()
+                CircularProgressIndicator(modifier = Modifier.semantics { contentDescription = "加载中" })
             }
             return@Scaffold
         }
@@ -135,7 +125,7 @@ fun IssueEditorScreen(
                 onValueChange = viewModel::onBodyChange,
                 label = { Text(if (showsTitle) "正文（支持 Markdown）" else "内容（支持 Markdown）") },
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().height(240.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp),
             )
 
             state.error?.takeIf { !state.uncertain }?.let {
@@ -150,7 +140,7 @@ fun IssueEditorScreen(
                 onClick = viewModel::submit,
                 enabled = !state.submitting && !state.uncertain,
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().height(50.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
             ) {
                 Text(
                     if (state.submitting) "提交中…" else "提交",

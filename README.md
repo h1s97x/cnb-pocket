@@ -2,7 +2,7 @@
 
 CNB（cnb.cool）的第三方安卓客户端。参考 GitHub 移动端的信息架构，做成「自己的仓库 + 社区热榜 + Issue/PR + 流水线」的手机端入口。
 
-**当前状态：M0 骨架、M1 只读功能、M1.5 动态页与 M4 的 Releases 只读功能已写完；浏览器 OAuth 已接入，手动访问令牌保留为高级备用。会话所有权、请求取消与最新请求优先已统一；debug、release（R8）构建、27 个单元测试与 `lintDebug` 均通过。** 已接入仓库详情、Issue/评论、PR/diff、构建历史与阶段日志、Releases 与附件下载；动态页按小时聚合最近活跃仓库的 Issue/PR/评论/评审事件，并保存本地已读状态。OAuth 端到端仍需 CNB 审核登记的 Client ID；模拟器/真机界面验证尚未完成。手动令牌已在真机上发现并修复仓库时间解析、路径编码、榜单参数与权限提示问题，但修复后的界面尚未重新走查。debug APK 约 16 MB，未签名的 release APK 约 4 MB。
+**当前状态：M0 骨架、M1 只读功能、M1.5 动态页与 M4 的 Releases 只读功能已写完；浏览器 OAuth 已接入，手动访问令牌保留为高级备用。会话所有权、请求取消与最新请求优先已统一；debug、release（R8）构建、41 个单元测试与 `lintDebug` 均通过（debug APK 约 15.5 MB，未签名的 release APK 约 2.2 MB）。** 已接入仓库详情、Issue/评论、PR/diff、构建历史与阶段日志、Releases 与附件下载；动态页按小时聚合最近活跃仓库的 Issue/PR/评论/评审事件，并保存本地已读状态。发布准备里不依赖签名与 OAuth 的部分已完成：自适应图标、启动页、深浅色、大字号适配、无障碍标签、隐私说明与第三方许可。OAuth 端到端仍需 CNB 审核登记的 Client ID；模拟器/真机界面验证尚未完成。手动令牌已在真机上发现并修复仓库时间解析、路径编码、榜单参数与权限提示问题，但修复后的界面尚未重新走查。
 
 ---
 
@@ -119,7 +119,7 @@ npx @openapitools/openapi-generator-cli generate \
 - **没有可直接照搬的工程**：成熟的 GitHub 安卓客户端（OpenHub、FastHub、Gitling、GitRehub、MyGitHub）几乎都是 **GPL-3.0**，fork 之后要开源整个衍生代码；而且它们的业务层全是 GitHub 语义（PR review、Checks、Notifications），搬到 CNB 改写的量不小于新写。
 - **UI 风格 donor：`komi-store/komi-store`（Apache-2.0，社区活跃）**。本项目参考它当前 main 的 Classic 主题：深色 tonal 表面、16dp 卡片、胶囊分段控件、Nunito + Geist Mono 字体；只借鉴视觉系统，不复制 Logo 和业务代码。
 - **合法代码 donor**：`slapperwan/gh4a`（Apache-2.0，仍在维护）。要参考实现细节（如 Issue 编辑、Markdown 渲染、图片选择）从它这里抄，许可干净。
-- **字体**：Nunito / Geist Mono 均为 OFL-1.1，字体放在 `app/src/main/res/font/`，许可文本放在 `app/src/main/assets/licenses/`。
+- **字体**：Nunito / Geist Mono 均为 OFL-1.1，字体放在 `app/src/main/res/font/`，许可文本放在 `app/src/main/assets/licenses/`；依赖的 Apache-2.0 全文也一并打包。
 - **只作结构参考**（MIT）：`gitpoint/git-point`、`neutron42-jp/github-mobile-maxxing`、`oustery/GitYou`。
 - **库级复用**：Retrofit + kotlinx-serialization converter + OkHttp + Compose Material3 + security-crypto，全是标准件，M0 已全部接上。
 - 刻意没上：Paging3、Coil、Hilt —— M0 用不到，等列表真的长了再引入。
@@ -134,7 +134,7 @@ npx @openapitools/openapi-generator-cli generate \
 | M3 | 流水线（`.cnb.yml` 状态、`/build/logs`、stage 日志） | 只读部分 debug 构建通过，待真实令牌验证 |
 | M1.5 | 动态/通知：按小时聚合仓库事件、本地已读、跳转原生详情 | debug 构建通过，待界面与真实令牌验证 |
 | M4 | Releases 浏览与附件下载、制品库、后台同步/系统通知 | Releases 只读与附件下载 debug 构建通过，待真机验证；其余待做 |
-| M5 | 公开化：签名、release 通道、隐私说明、后台同步 | OAuth 已接入，待 Client ID 审核后实测；其余待做 |
+| M5 | 公开化：签名、release 通道、隐私说明、后台同步 | 隐私说明与第三方许可已完成；签名与 release 通道待做，OAuth 待 Client ID 审核后实测 |
 
 自用阶段的判断标准：M1+M2 用一周不用回网页，就可以考虑放出来。
 
@@ -147,6 +147,11 @@ npx @openapitools/openapi-generator-cli generate \
 - 已有权限判断、时间解析、OAuth 与 Release 附件单元测试，但登录后的首页、仓库、Issue/PR、构建、Releases 与动态页仍需在模拟器/真机上走查。
 - OAuth 尚需一个 CNB 审核通过的公共应用 Client ID，才能完成真实授权、自动续期与撤销的端到端验证。
 - CNB 文档未明确说明 PKCE；当前自定义 scheme 回调通过随机 state 防伪造。公开前应优先评估 Android App Links，或采用 CNB 支持的 `private_key_jwt` 客户端认证来降低授权码被其他应用截取的风险。
-- 启动界面与图标尚未制作生产版本。
+- 图标、启动页、深浅色、大字号与无障碍标签只做了构建级验证，没有在真机或模拟器上看过实际效果。
 - `security-crypto` 的 `MasterKey` / `EncryptedSharedPreferences` 已标记弃用，当前仍可用；后续评估迁移方案。
 - ETag / 条件请求是否真的免配额、CNB 实际限流阈值：都还没实测（需要用户授权后拿真实令牌验证）。
+
+## 9. 隐私与许可
+
+- 隐私说明：[PRIVACY.md](PRIVACY.md)；第三方组件与许可：[NOTICE.md](NOTICE.md)。应用内入口在「设置 → 关于与许可」，许可全文随 APK 打包在 `app/src/main/assets/licenses/`。
+- 本项目自身代码的许可尚未决定，公开前需要先定下来。

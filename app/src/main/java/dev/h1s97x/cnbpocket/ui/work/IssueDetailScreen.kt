@@ -43,7 +43,7 @@ import dev.h1s97x.cnbpocket.ui.components.LoadMoreRow
 import dev.h1s97x.cnbpocket.ui.components.MarkdownContent
 import dev.h1s97x.cnbpocket.ui.components.SectionHeading
 import dev.h1s97x.cnbpocket.ui.components.StatusChip
-import dev.h1s97x.cnbpocket.ui.theme.CnbMono
+import dev.h1s97x.cnbpocket.ui.components.TopBarTitle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,21 +75,7 @@ fun IssueDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            "#$number · Issue",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                        Text(
-                            repoPath,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = CnbMono,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
+                title = { TopBarTitle("#$number · Issue", repoPath) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
