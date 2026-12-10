@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,17 +60,28 @@ import java.time.format.DateTimeFormatter
 fun ActivityScreen(
     session: CnbSession,
     activity: ActivityRepository,
+    username: String? = null,
     onBack: () -> Unit,
     onOpenRepo: (String) -> Unit,
     onOpenWork: (String, WorkType, String) -> Unit,
+    onOpenWatch: () -> Unit = {},
+    refresh: Boolean = false,
+    onRefreshConsumed: () -> Unit = {},
     viewModel: ActivityViewModel = viewModel(factory = viewModelFactory {
-        initializer { ActivityViewModel(session, activity) }
+        initializer { ActivityViewModel(session, username, activity) }
     }),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val allEntries = (state.entries as? UiState.Ready)?.value.orEmpty()
     val unreadCount = allEntries.count { !it.read }
     val visibleEntries = if (state.unreadOnly) allEntries.filter { !it.read } else allEntries
+
+    LaunchedEffect(refresh) {
+        if (refresh) {
+            viewModel.refresh()
+            onRefreshConsumed()
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -104,11 +117,30 @@ fun ActivityScreen(
                 .padding(padding)
                 .fillMaxWidth(),
         ) {
-            ActivitySummary(state = state, unreadCount = unreadCount)
+            ActivitySummary(
+                state = state,
+                unreadCount = unreadCount,
+                onOpenWatch = onOpenWatch,
+            )
             SingleChoiceSegmentedButtonRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                RANGE_OPTIONS.forEachIndexed { index, hours ->
+                    SegmentedButton(
+                        selected = state.hours == hours,
+                        onClick = { viewModel.selectHours(hours) },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = RANGE_OPTIONS.size),
+                    ) {
+                        Text("$hours 小时")
+                    }
+                }
+            }
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
             ) {
                 SegmentedButton(
                     selected = !state.unreadOnly,
@@ -132,7 +164,8 @@ fun ActivityScreen(
             ) {
                 if (visibleEntries.isEmpty()) {
                     EmptyBox(
-                        if (state.unreadOnly) "当前小时没有未读动态。" else "当前小时还没有仓库动态。",
+                        if (state.unreadOnly) "最近 ${state.hours} 小时没有未读动态。"
+                        else "最近 ${state.hours} 小时没有仓库动态。",
                     )
                 } else {
                     LazyColumn(
@@ -162,6 +195,9 @@ fun ActivityScreen(
                                 },
                             )
                         }
+                        item {
+                            EarlierRow(state = state, onLoadEarlier = viewModel::loadEarlier)
+                        }
                     }
                 }
             }
@@ -169,8 +205,43 @@ fun ActivityScreen(
     }
 }
 
+private val RANGE_OPTIONS = listOf(1, 6, 24)
+
 @Composable
-private fun ActivitySummary(state: ActivityUiState, unreadCount: Int) {
+private fun EarlierRow(state: ActivityUiState, onLoadEarlier: () -> Unit) {
+    when {
+        state.loadingEarlier -> Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            Text("加载中…", modifier = Modifier.padding(start = 8.dp))
+        }
+
+        state.earlierError != null -> TextButton(onClick = onLoadEarlier, modifier = Modifier.fillMaxWidth()) {
+            Text("加载更早失败：${state.earlierError}，点此重试")
+        }
+
+        state.hours < MAX_HOURS -> TextButton(onClick = onLoadEarlier, modifier = Modifier.fillMaxWidth()) {
+            Text("加载更早 $HOUR_STEP 小时")
+        }
+
+        else -> Text(
+            "已经到 $MAX_HOURS 小时上限。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun ActivitySummary(
+    state: ActivityUiState,
+    unreadCount: Int,
+    onOpenWatch: () -> Unit,
+) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -183,22 +254,35 @@ private fun ActivitySummary(state: ActivityUiState, unreadCount: Int) {
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
-                "当前小时 · $unreadCount 条未读",
+                "最近 ${state.hours} 小时 · $unreadCount 条未读",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.ExtraBold,
             )
             Text(
-                "扫描最近活跃的 ${state.scannedRepoCount} 个仓库${state.window.displayWindow()}",
+                if (state.watchConfigured) {
+                    "扫描你关注的 ${state.scannedRepoCount} 个仓库"
+                } else {
+                    "扫描我参与的和星标的 ${state.scannedRepoCount} 个仓库（还没设置关注范围）"
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (state.failedRepoCount > 0) {
+            if (state.rangeLabel.isNotBlank()) {
                 Text(
-                    "${state.failedRepoCount} 个仓库暂时读取失败，其他仓库不受影响。",
+                    "范围 ${state.rangeLabel} · 更新于 ${state.updatedAt.displayClock()}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (state.failedRepos.isNotEmpty()) {
+                Text(
+                    "${state.failedRepos.size} 个仓库读取失败：${state.failedRepos.take(3).joinToString("、")}" +
+                        if (state.failedRepos.size > 3) " 等" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
             }
+            TextButton(onClick = onOpenWatch) { Text("设置关注范围") }
         }
     }
 }
@@ -356,8 +440,8 @@ private fun String?.displayResource(): String = when (this) {
     else -> "资源"
 }
 
-private fun String.displayWindow(): String =
-    if (length == 11) "${take(10)} ${last()}:00" else this
+private fun Long.displayClock(): String =
+    Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm"))
 
 private fun String?.displayTime(): String {
     if (isNullOrBlank()) return ""

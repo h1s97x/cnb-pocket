@@ -5,6 +5,7 @@ import dev.h1s97x.cnbpocket.core.net.CnbClientFactory
 import dev.h1s97x.cnbpocket.core.oauth.OAuthClient
 import dev.h1s97x.cnbpocket.core.session.SessionManager
 import dev.h1s97x.cnbpocket.core.store.ActivityReadStore
+import dev.h1s97x.cnbpocket.core.store.ActivityWatchStore
 import dev.h1s97x.cnbpocket.core.store.IssueDraftStore
 import dev.h1s97x.cnbpocket.core.store.PullViewedStore
 import dev.h1s97x.cnbpocket.core.store.SecureTokenStore
@@ -37,12 +38,13 @@ class AppContainer(app: Application) {
     private val oauth = OAuthClient()
     private val clients = CnbClientFactory(app, sessions, oauth)
     private val readStore = ActivityReadStore(app)
+    val activityWatch = ActivityWatchStore(app)
 
     val auth = AuthRepository(settings, tokens, sessions, clients, oauth)
     val feed = FeedRepository(clients)
     val repos = RepoRepository(clients)
     val releaseDownloads = ReleaseAssetDownloader(app, clients)
-    val activity = ActivityRepository(clients, readStore)
+    val activity = ActivityRepository(clients, readStore, activityWatch)
     val issueDrafts = IssueDraftStore(app)
     val pullViewed = PullViewedStore(app)
 }
