@@ -1,5 +1,9 @@
 package dev.h1s97x.cnbpocket.ui.build
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -8,37 +12,55 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.h1s97x.cnbpocket.core.session.CnbSession
 import dev.h1s97x.cnbpocket.data.model.BuildRecord
+import dev.h1s97x.cnbpocket.data.model.BuildStageResult
+import dev.h1s97x.cnbpocket.data.model.BuildStatusResult
 import dev.h1s97x.cnbpocket.data.model.PipelineStatus
 import dev.h1s97x.cnbpocket.data.repo.RepoRepository
 import dev.h1s97x.cnbpocket.ui.components.AsyncContent
@@ -50,6 +72,7 @@ import dev.h1s97x.cnbpocket.ui.components.SectionHeading
 import dev.h1s97x.cnbpocket.ui.components.StatusChip
 import dev.h1s97x.cnbpocket.ui.components.formatDuration
 import dev.h1s97x.cnbpocket.ui.theme.CnbMono
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -152,7 +175,7 @@ private fun BuildRecordCard(
                 )
             }
             Text(
-                record.title.ifBlank { record.sha?.take(7) ?: "构建 #${record.sn}" },
+                record.title.ifBlank { record.commitTitle ?: record.sha?.take(7) ?: "构建 #${record.sn}" },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 2,
@@ -191,6 +214,28 @@ fun BuildDetailScreen(
     }),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val browser = LocalUriHandler.current
+    val listState = rememberLazyListState()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> viewModel.onForeground()
+                Lifecycle.Event.ON_STOP -> viewModel.onBackground()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(state.selectedStage?.id) {
+        if (state.selectedStage == null) return@LaunchedEffect
+        val target = listState.layoutInfo.totalItemsCount
+        if (target > 0) runCatching { listState.animateScrollToItem(target) }
+    }
 
     Scaffold(
         topBar = {
@@ -229,28 +274,25 @@ fun BuildDetailScreen(
             onRetry = viewModel::refresh,
         ) { build ->
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 item {
-                    DetailCard {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            StatusChip(build.status)
-                            Text(
-                                "${build.pipelinesStatus.size} 条流水线",
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                        Text(
-                            "点击阶段查看日志。状态为 pending / start 时可手动刷新。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    BuildHeaderCard(
+                        build = build,
+                        record = state.record,
+                        repoPath = repoPath,
+                        polling = state.polling,
+                        pollNote = state.pollNote,
+                        onLocateFailure = {
+                            if (!viewModel.locateFailure()) {
+                                Toast.makeText(context, "这次构建没有失败阶段。", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        onOpenUrl = { runCatching { browser.openUri(it) } },
+                    )
                 }
 
                 if (build.pipelinesStatus.isEmpty()) {
@@ -288,33 +330,11 @@ fun BuildDetailScreen(
                                     viewModel.selectStage(pipelineId, stage)
                                 }
                             }) { log ->
-                                DetailCard {
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        StatusChip(log.status)
-                                        Text(formatDuration(log.duration))
-                                    }
-                                    log.error?.takeIf { it.isNotBlank() }?.let {
-                                        Text(it, color = MaterialTheme.colorScheme.error)
-                                    }
-                                    if (log.content.isEmpty()) {
-                                        Text(
-                                            "这个阶段没有日志输出。",
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    } else {
-                                        SelectionContainer {
-                                            Text(
-                                                log.content.joinToString("\n"),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                fontFamily = CnbMono,
-                                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                            )
-                                        }
-                                    }
-                                }
+                                StageLogView(
+                                    log = log,
+                                    query = state.logQuery,
+                                    onQueryChange = viewModel::onLogQueryChange,
+                                )
                             }
                         }
                     }
@@ -323,6 +343,206 @@ fun BuildDetailScreen(
         }
     }
 }
+
+@Composable
+private fun BuildHeaderCard(
+    build: BuildStatusResult,
+    record: BuildRecord?,
+    repoPath: String,
+    polling: Boolean,
+    pollNote: String?,
+    onLocateFailure: () -> Unit,
+    onOpenUrl: (String) -> Unit,
+) {
+    DetailCard {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StatusChip(build.status)
+            Text(
+                "${build.pipelinesStatus.size} 条流水线",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            if (polling) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                Text("跟踪中", style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        Text(
+            "点阶段看日志。构建运行中只在前台自动跟踪，退到后台即停止。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        record?.let { InfoLine("分支", branchLabel(it)) }
+        record?.sha?.takeIf { it.isNotBlank() }?.let { sha ->
+            InfoLine("提交", listOfNotNull(sha.take(7), record.commitTitle).joinToString(" "))
+        }
+        record?.let { InfoLine("触发", triggerLabel(it)) }
+        record?.sourceSlug?.takeIf { it.isNotBlank() && it != repoPath }?.let {
+            InfoLine("源仓库", it)
+        }
+        pollNote?.takeIf { it.isNotBlank() }?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = onLocateFailure) { Text("定位失败阶段") }
+            record?.buildLogUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                TextButton(onClick = { onOpenUrl(url) }) { Text("网页日志") }
+            }
+            record?.eventUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                TextButton(onClick = { onOpenUrl(url) }) { Text("触发来源") }
+            }
+        }
+    }
+}
+
+private fun branchLabel(record: BuildRecord): String {
+    val source = record.sourceRef?.takeIf { it.isNotBlank() } ?: return "—"
+    val target = record.targetRef?.takeIf { it.isNotBlank() && it != source }
+    return if (target == null) source else "$source → $target"
+}
+
+private fun triggerLabel(record: BuildRecord): String =
+    listOfNotNull(
+        record.event?.takeIf { it.isNotBlank() },
+        record.nickName?.takeIf { it.isNotBlank() } ?: record.userName?.takeIf { it.isNotBlank() },
+        record.createTime?.replace('T', ' ')?.take(16),
+    ).joinToString(" · ").ifBlank { "—" }
+
+@Composable
+private fun InfoLine(label: String, value: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(52.dp),
+        )
+        Text(
+            value,
+            style = MaterialTheme.typography.bodySmall,
+            fontFamily = CnbMono,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun StageLogView(
+    log: BuildStageResult,
+    query: String,
+    onQueryChange: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    val horizontal = rememberScrollState()
+    val lines = remember(log.content, query) {
+        log.content.mapIndexedNotNull { index, line ->
+            if (query.isBlank() || line.contains(query, ignoreCase = true)) index + 1 to line else null
+        }
+    }
+
+    DetailCard {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StatusChip(log.status)
+            Text(formatDuration(log.duration))
+        }
+        log.error?.takeIf { it.isNotBlank() }?.let {
+            Text(it, color = MaterialTheme.colorScheme.error)
+        }
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            singleLine = true,
+            label = { Text("搜索日志") },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { onQueryChange("") }) {
+                        Icon(Icons.Default.Close, contentDescription = "清空搜索")
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "匹配 ${lines.size} / 共 ${log.content.size} 行",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                onClick = {
+                    copyToClipboard(context, lines.joinToString("\n") { it.second })
+                    Toast.makeText(context, "已复制 ${lines.size} 行。", Toast.LENGTH_SHORT).show()
+                },
+                enabled = lines.isNotEmpty(),
+            ) {
+                Text(if (query.isBlank()) "复制全部" else "复制匹配行")
+            }
+            TextButton(
+                onClick = { scope.launch { listState.animateScrollToItem(lines.lastIndex.coerceAtLeast(0)) } },
+                enabled = lines.isNotEmpty(),
+            ) {
+                Text("跳到末尾")
+            }
+        }
+        when {
+            log.content.isEmpty() -> Text(
+                "这个阶段没有日志输出。",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            lines.isEmpty() -> Text(
+                "没有匹配「$query」的行。",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            else -> LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxWidth().heightIn(max = LOG_MAX_HEIGHT),
+            ) {
+                items(lines, key = { it.first }) { (number, line) ->
+                    Row {
+                        Text(
+                            number.toString(),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = CnbMono,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.width(44.dp).padding(end = 8.dp),
+                        )
+                        Text(
+                            line,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = CnbMono,
+                            softWrap = false,
+                            maxLines = 1,
+                            modifier = Modifier.horizontalScroll(horizontal),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun copyToClipboard(context: Context, text: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    clipboard.setPrimaryClip(ClipData.newPlainText("CNB 构建日志", text))
+}
+
+private val LOG_MAX_HEIGHT = 420.dp
 
 @Composable
 private fun PipelineCard(

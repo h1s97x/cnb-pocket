@@ -7,6 +7,7 @@ import dev.h1s97x.cnbpocket.core.net.cnbCall
 import dev.h1s97x.cnbpocket.core.session.CnbSession
 import dev.h1s97x.cnbpocket.data.model.Branch
 import dev.h1s97x.cnbpocket.data.model.BuildLogsResult
+import dev.h1s97x.cnbpocket.data.model.BuildRecord
 import dev.h1s97x.cnbpocket.data.model.BuildStageResult
 import dev.h1s97x.cnbpocket.data.model.BuildStatusResult
 import dev.h1s97x.cnbpocket.data.model.CommitStatuses
@@ -228,6 +229,16 @@ class RepoRepository(
         api(session).buildStatus(repo = repo, sn = sn)
     }
 
+    /** 状态接口不带分支和提交，只能回历史里按构建号找；找不到就返回 null。 */
+    suspend fun buildRecord(session: CnbSession, repo: String, sn: String): BuildRecord? {
+        repeat(BUILD_RECORD_PAGES) { index ->
+            val records = buildHistory(session, repo, index + 1, BUILD_PAGE_SIZE).data
+            records.firstOrNull { it.sn == sn }?.let { return it }
+            if (records.size < BUILD_PAGE_SIZE) return null
+        }
+        return null
+    }
+
     suspend fun stageLog(
         session: CnbSession,
         repo: String,
@@ -302,6 +313,8 @@ class RepoRepository(
         const val MAX_PREVIEW_BYTES = 512L * 1024
         const val MAX_PREVIEW_CHARS = 120_000
         const val BINARY_SNIFF_BYTES = 4096
+        const val BUILD_PAGE_SIZE = 30
+        const val BUILD_RECORD_PAGES = 3
         val ISSUE_STATES = setOf("open", "closed")
         val STATE_REASONS = setOf("completed", "not_planned", "reopened")
         val REVIEW_EVENTS = setOf("approve", "comment", "request_changes")
