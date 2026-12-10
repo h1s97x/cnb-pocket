@@ -15,12 +15,16 @@ import dev.h1s97x.cnbpocket.AppContainer
 import dev.h1s97x.cnbpocket.ui.activity.ActivityScreen
 import dev.h1s97x.cnbpocket.ui.build.BuildDetailScreen
 import dev.h1s97x.cnbpocket.ui.build.BuildListScreen
+import dev.h1s97x.cnbpocket.ui.code.CodeBrowserScreen
 import dev.h1s97x.cnbpocket.ui.home.HomeScreen
 import dev.h1s97x.cnbpocket.ui.login.LoginScreen
 import dev.h1s97x.cnbpocket.ui.repository.RepositoryDetailScreen
 import dev.h1s97x.cnbpocket.ui.release.ReleaseDetailScreen
 import dev.h1s97x.cnbpocket.ui.release.ReleaseListScreen
 import dev.h1s97x.cnbpocket.ui.settings.SettingsScreen
+import dev.h1s97x.cnbpocket.ui.work.IssueEditorMode
+import dev.h1s97x.cnbpocket.ui.work.IssueEditorScreen
+import dev.h1s97x.cnbpocket.ui.work.MyIssuesScreen
 import dev.h1s97x.cnbpocket.ui.work.WorkDetailScreen
 import dev.h1s97x.cnbpocket.ui.work.WorkListScreen
 import dev.h1s97x.cnbpocket.ui.work.WorkType
@@ -30,21 +34,38 @@ object Route {
     const val HOME = "home"
     const val SETTINGS = "settings"
     const val ACTIVITY = "activity"
+    const val MY_ISSUES = "my-issues"
     const val REPOSITORY = "repository/{repo}"
+    const val CODE = "repository/{repo}/code"
     const val WORK_LIST = "repository/{repo}/work/{type}"
     const val WORK_DETAIL = "repository/{repo}/work/{type}/{number}"
+    const val ISSUE_EDITOR =
+        "repository/{repo}/issue-editor/{mode}?number={number}&commentId={commentId}"
     const val BUILD_LIST = "repository/{repo}/builds"
     const val BUILD_DETAIL = "repository/{repo}/builds/{sn}"
     const val RELEASE_LIST = "repository/{repo}/releases"
     const val RELEASE_DETAIL = "repository/{repo}/releases/{releaseId}"
 
+    /** 编辑页保存成功后，让上一个页面刷新用。 */
+    const val KEY_REFRESH = "refresh"
+
     fun repository(repo: String) = "repository/${Uri.encode(repo)}"
+
+    fun code(repo: String) = "repository/${Uri.encode(repo)}/code"
 
     fun workList(repo: String, type: WorkType) =
         "repository/${Uri.encode(repo)}/work/${type.name}"
 
     fun workDetail(repo: String, type: WorkType, number: String) =
         "repository/${Uri.encode(repo)}/work/${type.name}/${Uri.encode(number)}"
+
+    fun issueEditor(
+        repo: String,
+        mode: IssueEditorMode,
+        number: String = "",
+        commentId: String = "",
+    ) = "repository/${Uri.encode(repo)}/issue-editor/${mode.name}" +
+        "?number=${Uri.encode(number)}&commentId=${Uri.encode(commentId)}"
 
     fun buildList(repo: String) = "repository/${Uri.encode(repo)}/builds"
 
@@ -95,6 +116,7 @@ fun AppNavHost(
                         onOpenSettings = { nav.navigate(Route.SETTINGS) },
                         onOpenRepo = { nav.navigate(Route.repository(it)) },
                         onOpenActivity = { nav.navigate(Route.ACTIVITY) },
+                        onOpenMyIssues = { nav.navigate(Route.MY_ISSUES) },
                     )
                 }
                 composable(Route.ACTIVITY) {
@@ -105,6 +127,16 @@ fun AppNavHost(
                         onOpenRepo = { nav.navigate(Route.repository(it)) },
                         onOpenWork = { repo, type, number ->
                             nav.navigate(Route.workDetail(repo, type, number))
+                        },
+                    )
+                }
+                composable(Route.MY_ISSUES) {
+                    MyIssuesScreen(
+                        session = activeSession,
+                        repositories = container.repos,
+                        onBack = { nav.popBackStack() },
+                        onOpenIssue = { repo, number ->
+                            nav.navigate(Route.workDetail(repo, WorkType.ISSUE, number))
                         },
                     )
                 }
@@ -134,6 +166,18 @@ fun AppNavHost(
                         onOpenPulls = { nav.navigate(Route.workList(repo, WorkType.PULL)) },
                         onOpenBuilds = { nav.navigate(Route.buildList(repo)) },
                         onOpenReleases = { nav.navigate(Route.releaseList(repo)) },
+                        onOpenCode = { nav.navigate(Route.code(repo)) },
+                    )
+                }
+                composable(
+                    route = Route.CODE,
+                    arguments = listOf(navArgument("repo") { type = NavType.StringType }),
+                ) { entry ->
+                    CodeBrowserScreen(
+                        session = activeSession,
+                        repoPath = entry.arguments?.getString("repo").orEmpty(),
+                        repositories = container.repos,
+                        onBack = { nav.popBackStack() },
                     )
                 }
                 composable(
@@ -174,6 +218,9 @@ fun AppNavHost(
                 ) { entry ->
                     val repo = entry.arguments?.getString("repo").orEmpty()
                     val type = WorkType.valueOf(entry.arguments?.getString("type").orEmpty())
+                    val refresh by entry.savedStateHandle
+                        .getStateFlow(Route.KEY_REFRESH, false)
+                        .collectAsStateWithLifecycle()
                     WorkListScreen(
                         session = activeSession,
                         repoPath = repo,
@@ -181,6 +228,13 @@ fun AppNavHost(
                         repositories = container.repos,
                         onBack = { nav.popBackStack() },
                         onOpenDetail = { nav.navigate(Route.workDetail(repo, type, it)) },
+                        onCreateIssue = if (type == WorkType.ISSUE) {
+                            { nav.navigate(Route.issueEditor(repo, IssueEditorMode.CREATE)) }
+                        } else {
+                            null
+                        },
+                        refresh = refresh,
+                        onRefreshConsumed = { entry.savedStateHandle[Route.KEY_REFRESH] = false },
                     )
                 }
                 composable(
@@ -194,6 +248,10 @@ fun AppNavHost(
                     val repo = entry.arguments?.getString("repo").orEmpty()
                     val type = WorkType.valueOf(entry.arguments?.getString("type").orEmpty())
                     val number = entry.arguments?.getString("number").orEmpty()
+                    val refresh by entry.savedStateHandle
+                        .getStateFlow(Route.KEY_REFRESH, false)
+                        .collectAsStateWithLifecycle()
+                    val editable = type == WorkType.ISSUE
                     WorkDetailScreen(
                         session = activeSession,
                         repoPath = repo,
@@ -201,6 +259,57 @@ fun AppNavHost(
                         number = number,
                         repositories = container.repos,
                         onBack = { nav.popBackStack() },
+                        currentUsername = container.auth.username(),
+                        onEditIssue = if (editable) {
+                            { nav.navigate(Route.issueEditor(repo, IssueEditorMode.EDIT, number)) }
+                        } else {
+                            null
+                        },
+                        onAddComment = if (editable) {
+                            { nav.navigate(Route.issueEditor(repo, IssueEditorMode.COMMENT, number)) }
+                        } else {
+                            null
+                        },
+                        onEditComment = if (editable) {
+                            { commentId ->
+                                nav.navigate(
+                                    Route.issueEditor(repo, IssueEditorMode.EDIT_COMMENT, number, commentId),
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        refresh = refresh,
+                        onRefreshConsumed = { entry.savedStateHandle[Route.KEY_REFRESH] = false },
+                    )
+                }
+                composable(
+                    route = Route.ISSUE_EDITOR,
+                    arguments = listOf(
+                        navArgument("repo") { type = NavType.StringType },
+                        navArgument("mode") { type = NavType.StringType },
+                        navArgument("number") { type = NavType.StringType; defaultValue = "" },
+                        navArgument("commentId") { type = NavType.StringType; defaultValue = "" },
+                    ),
+                ) { entry ->
+                    val repo = entry.arguments?.getString("repo").orEmpty()
+                    val mode = IssueEditorMode.valueOf(entry.arguments?.getString("mode").orEmpty())
+                    val number = entry.arguments?.getString("number").orEmpty()
+                    val commentId = entry.arguments?.getString("commentId").orEmpty()
+                    IssueEditorScreen(
+                        session = activeSession,
+                        repoPath = repo,
+                        mode = mode,
+                        number = number.takeIf { it.isNotEmpty() },
+                        commentId = commentId.takeIf { it.isNotEmpty() },
+                        repositories = container.repos,
+                        auth = container.auth,
+                        drafts = container.issueDrafts,
+                        onBack = { nav.popBackStack() },
+                        onSaved = {
+                            nav.previousBackStackEntry?.savedStateHandle?.set(Route.KEY_REFRESH, true)
+                            nav.popBackStack()
+                        },
                     )
                 }
                 composable(

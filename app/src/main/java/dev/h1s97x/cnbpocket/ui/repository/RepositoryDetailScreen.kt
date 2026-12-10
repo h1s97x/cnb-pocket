@@ -51,6 +51,7 @@ fun RepositoryDetailScreen(
     onOpenPulls: () -> Unit,
     onOpenBuilds: () -> Unit,
     onOpenReleases: () -> Unit,
+    onOpenCode: () -> Unit,
     viewModel: RepositoryDetailViewModel = viewModel(factory = viewModelFactory {
         initializer { RepositoryDetailViewModel(session, repoPath, repositories) }
     }),
@@ -138,6 +139,12 @@ fun RepositoryDetailScreen(
                     StatItem("Fork", repo.forkCount.toString(), Modifier.weight(1f))
                     StatItem("Issue", repo.openIssueCount.toString(), Modifier.weight(1f))
                 }
+
+                ActionCard(
+                    title = "代码与文件",
+                    subtitle = "浏览分支、目录、README 与文件内容",
+                    onClick = onOpenCode,
+                )
 
                 ActionCard(
                     title = "Issues",

@@ -13,7 +13,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +58,9 @@ fun WorkListScreen(
     repositories: RepoRepository,
     onBack: () -> Unit,
     onOpenDetail: (String) -> Unit,
+    onCreateIssue: (() -> Unit)? = null,
+    refresh: Boolean = false,
+    onRefreshConsumed: () -> Unit = {},
     viewModel: WorkListViewModel = viewModel(factory = viewModelFactory {
         initializer { WorkListViewModel(session, repoPath, type, repositories) }
     }),
@@ -64,6 +70,13 @@ fun WorkListScreen(
         listOf(WorkFilter.OPEN, WorkFilter.CLOSED)
     } else {
         WorkFilter.entries
+    }
+
+    LaunchedEffect(refresh) {
+        if (refresh) {
+            viewModel.refresh()
+            onRefreshConsumed()
+        }
     }
 
     Scaffold(
@@ -90,6 +103,13 @@ fun WorkListScreen(
                     }
                 },
             )
+        },
+        floatingActionButton = {
+            if (type == WorkType.ISSUE && onCreateIssue != null) {
+                FloatingActionButton(onClick = onCreateIssue) {
+                    Icon(Icons.Default.Add, contentDescription = "新建 Issue")
+                }
+            }
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {

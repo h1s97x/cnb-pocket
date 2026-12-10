@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -21,8 +22,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +47,7 @@ import dev.h1s97x.cnbpocket.ui.components.EmptyBox
 import dev.h1s97x.cnbpocket.ui.components.InlineAsyncContent
 import dev.h1s97x.cnbpocket.ui.components.LabelFlow
 import dev.h1s97x.cnbpocket.ui.components.LoadMoreRow
+import dev.h1s97x.cnbpocket.ui.components.MarkdownContent
 import dev.h1s97x.cnbpocket.ui.components.SectionHeading
 import dev.h1s97x.cnbpocket.ui.components.StatusChip
 import dev.h1s97x.cnbpocket.ui.theme.CnbMono
@@ -57,11 +61,24 @@ fun WorkDetailScreen(
     number: String,
     repositories: RepoRepository,
     onBack: () -> Unit,
+    currentUsername: String? = null,
+    onEditIssue: (() -> Unit)? = null,
+    onAddComment: (() -> Unit)? = null,
+    onEditComment: ((String) -> Unit)? = null,
+    refresh: Boolean = false,
+    onRefreshConsumed: () -> Unit = {},
     viewModel: WorkDetailViewModel = viewModel(factory = viewModelFactory {
         initializer { WorkDetailViewModel(session, repoPath, type, number, repositories) }
     }),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(refresh) {
+        if (refresh) {
+            viewModel.refresh()
+            onRefreshConsumed()
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -106,19 +123,40 @@ fun WorkDetailScreen(
             ) {
                 item {
                     when (detail) {
-                        is WorkDetail.IssueDetail -> IssueDetailHeader(detail.issue)
+                        is WorkDetail.IssueDetail -> IssueDetailHeader(
+                            issue = detail.issue,
+                            onEdit = onEditIssue,
+                        )
                         is WorkDetail.PullDetail -> PullDetailHeader(detail.pull)
                     }
                 }
 
-                item { SectionHeading("评论") }
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SectionHeading("评论")
+                        if (detail is WorkDetail.IssueDetail && onAddComment != null) {
+                            TextButton(onClick = onAddComment) { Text("回复") }
+                        }
+                    }
+                }
                 item {
                     InlineAsyncContent(state = state.comments, onRetry = viewModel::retryComments) { comments ->
                         if (comments.isEmpty()) {
                             EmptyBox("还没有评论。")
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                comments.forEach { CommentCard(it) }
+                                comments.forEach { comment ->
+                                    CommentCard(
+                                        comment = comment,
+                                        onEdit = onEditComment
+                                            ?.takeIf { currentUsername != null && comment.author?.username == currentUsername }
+                                            ?.let { edit -> { edit(comment.id) } },
+                                    )
+                                }
                             }
                         }
                     }
@@ -152,14 +190,21 @@ fun WorkDetailScreen(
 }
 
 @Composable
-private fun IssueDetailHeader(issue: Issue) {
+private fun IssueDetailHeader(issue: Issue, onEdit: (() -> Unit)?) {
     DetailCard {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            StatusChip(issue.state)
-            issue.priority?.takeIf { it.isNotBlank() }?.let { StatusChip(it) }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StatusChip(issue.state)
+                issue.priority?.takeIf { it.isNotBlank() }?.let { StatusChip(it) }
+            }
+            onEdit?.let { TextButton(onClick = it) { Text("编辑") } }
         }
         Text(
             issue.title,
@@ -182,12 +227,7 @@ private fun IssueDetailHeader(issue: Issue) {
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
-        SelectionContainer {
-            Text(
-                issue.body?.takeIf { it.isNotBlank() } ?: "这个 Issue 没有描述。",
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
+        MarkdownContent(issue.body?.takeIf { it.isNotBlank() } ?: "这个 Issue 没有描述。")
     }
 }
 
@@ -239,30 +279,32 @@ private fun PullDetailHeader(pull: PullRequest) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         SelectionContainer {
-            Text(
-                pull.body?.takeIf { it.isNotBlank() } ?: "这个 Pull request 没有描述。",
-                style = MaterialTheme.typography.bodyLarge,
-            )
+            MarkdownContent(pull.body?.takeIf { it.isNotBlank() } ?: "这个 Pull request 没有描述。")
         }
     }
 }
 
 @Composable
-private fun CommentCard(comment: IssueComment) {
+private fun CommentCard(comment: IssueComment, onEdit: (() -> Unit)?) {
     DetailCard {
-        Text(
-            comment.author?.displayName ?: "未知用户",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.ExtraBold,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                comment.author?.displayName ?: "未知用户",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold,
+            )
+            onEdit?.let { TextButton(onClick = it) { Text("编辑") } }
+        }
         Text(
             comment.createdAt?.take(10) ?: "",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        SelectionContainer {
-            Text(comment.body, style = MaterialTheme.typography.bodyLarge)
-        }
+        MarkdownContent(comment.body)
     }
 }
 
