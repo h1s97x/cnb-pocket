@@ -56,3 +56,15 @@ sealed class CnbException(
     /** 供错误横幅展示的追踪号，用户报障时直接带上。 */
     val traceHint: String? get() = traceId?.let { "trace: $it" }
 }
+
+/**
+ * 写请求结果未知：请求可能已经生效，不能自动重发。
+ * 明确被拒（401/403/404/429、其他 4xx、本地校验）才算失败。
+ */
+val Throwable.isUncertainWrite: Boolean
+    get() = when (this) {
+        is CnbException.Network, is CnbException.Unreadable -> true
+        is CnbException.Server -> httpCode !in 400..499
+        is CnbException -> false
+        else -> true
+    }

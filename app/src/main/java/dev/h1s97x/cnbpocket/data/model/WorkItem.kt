@@ -86,8 +86,11 @@ data class PullRequest(
     @SerialName("mergeable_state") val mergeableState: String? = null,
     @SerialName("blocked_on") val blockedOn: String? = null,
     @SerialName("is_merged") val isMerged: Boolean = false,
+    @SerialName("is_force_merged") val isForceMerged: Boolean = false,
     @SerialName("is_wip") val isWip: Boolean = false,
+    @SerialName("merged_by") val mergedBy: UserInfo? = null,
     @SerialName("labels") val labels: List<Label> = emptyList(),
+    @SerialName("assignees") val assignees: List<UserInfo> = emptyList(),
     @SerialName("reviewers") val reviewers: List<PullReviewer> = emptyList(),
 )
 

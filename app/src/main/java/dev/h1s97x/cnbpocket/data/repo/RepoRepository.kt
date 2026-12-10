@@ -9,19 +9,27 @@ import dev.h1s97x.cnbpocket.data.model.Branch
 import dev.h1s97x.cnbpocket.data.model.BuildLogsResult
 import dev.h1s97x.cnbpocket.data.model.BuildStageResult
 import dev.h1s97x.cnbpocket.data.model.BuildStatusResult
+import dev.h1s97x.cnbpocket.data.model.CommitStatuses
 import dev.h1s97x.cnbpocket.data.model.Issue
 import dev.h1s97x.cnbpocket.data.model.IssueComment
+import dev.h1s97x.cnbpocket.data.model.MergePullForm
+import dev.h1s97x.cnbpocket.data.model.MergePullResult
 import dev.h1s97x.cnbpocket.data.model.PatchIssueCommentForm
 import dev.h1s97x.cnbpocket.data.model.PatchIssueForm
 import dev.h1s97x.cnbpocket.data.model.PostIssueCommentForm
 import dev.h1s97x.cnbpocket.data.model.PostIssueForm
+import dev.h1s97x.cnbpocket.data.model.PostPullCommentForm
+import dev.h1s97x.cnbpocket.data.model.PostPullReviewForm
+import dev.h1s97x.cnbpocket.data.model.PullCommit
 import dev.h1s97x.cnbpocket.data.model.PullFile
 import dev.h1s97x.cnbpocket.data.model.PullRequest
+import dev.h1s97x.cnbpocket.data.model.PullReview
 import dev.h1s97x.cnbpocket.data.model.RepoCard
 import dev.h1s97x.cnbpocket.data.model.RepoContent
 import dev.h1s97x.cnbpocket.data.model.RepoFile
 import dev.h1s97x.cnbpocket.data.model.Release
 import java.util.Base64
+import retrofit2.HttpException
 
 class RepoRepository(
     private val clients: CnbClientFactory,
@@ -151,6 +159,62 @@ class RepoRepository(
         api(session).pullComments(repo = repo, number = number, page = page, pageSize = pageSize)
     }
 
+    suspend fun addPullComment(session: CnbSession, repo: String, number: String, body: String): IssueComment {
+        if (body.isBlank()) throw CnbException.InvalidInput("评论内容不能为空。")
+        return cnbCall { writeApi(session).createPullComment(repo, number, PostPullCommentForm(body)) }
+    }
+
+    suspend fun pullCommits(
+        session: CnbSession,
+        repo: String,
+        number: String,
+        page: Int = 1,
+        pageSize: Int = 30,
+    ): List<PullCommit> = cnbCall {
+        api(session).pullCommits(repo = repo, number = number, page = page, pageSize = pageSize)
+    }
+
+    suspend fun pullCommitStatuses(session: CnbSession, repo: String, number: String): CommitStatuses = cnbCall {
+        api(session).pullCommitStatuses(repo = repo, number = number)
+    }
+
+    suspend fun pullReviews(
+        session: CnbSession,
+        repo: String,
+        number: String,
+        page: Int = 1,
+        pageSize: Int = 30,
+    ): List<PullReview> = cnbCall {
+        api(session).pullReviews(repo = repo, number = number, page = page, pageSize = pageSize)
+    }
+
+    suspend fun submitPullReview(session: CnbSession, repo: String, number: String, event: String, body: String) {
+        if (event !in REVIEW_EVENTS) throw CnbException.InvalidInput("不支持的评审类型：$event")
+        if (event != "approve" && body.isBlank()) throw CnbException.InvalidInput("评审意见不能为空。")
+        cnbCall {
+            val response = writeApi(session).createPullReview(
+                repo = repo,
+                number = number,
+                form = PostPullReviewForm(event = event, body = body.takeIf { it.isNotBlank() }),
+            )
+            response.body()?.close()
+            if (!response.isSuccessful) throw HttpException(response)
+        }
+    }
+
+    /** 不传 force：绕过分支保护只能在网页端由仓库所有者或管理员操作。 */
+    suspend fun mergePull(
+        session: CnbSession,
+        repo: String,
+        number: String,
+        mergeStyle: String,
+    ): MergePullResult {
+        if (mergeStyle !in MERGE_STYLES) throw CnbException.InvalidInput("不支持的合并方式：$mergeStyle")
+        val result = cnbCall { writeApi(session).mergePull(repo, number, MergePullForm(mergeStyle)) }
+        if (!result.merged) throw CnbException.InvalidInput(result.message ?: "CNB 拒绝了这次合并。")
+        return result
+    }
+
     suspend fun releases(session: CnbSession, repo: String, page: Int = 1, pageSize: Int = 30): List<Release> =
         cnbCall { api(session).releases(repo = repo, page = page, pageSize = pageSize) }
 
@@ -240,5 +304,7 @@ class RepoRepository(
         const val BINARY_SNIFF_BYTES = 4096
         val ISSUE_STATES = setOf("open", "closed")
         val STATE_REASONS = setOf("completed", "not_planned", "reopened")
+        val REVIEW_EVENTS = setOf("approve", "comment", "request_changes")
+        val MERGE_STYLES = setOf("merge", "squash", "rebase", "fast_forward")
     }
 }

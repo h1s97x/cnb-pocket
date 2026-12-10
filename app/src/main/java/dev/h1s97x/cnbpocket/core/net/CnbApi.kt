@@ -5,14 +5,21 @@ import dev.h1s97x.cnbpocket.data.model.BuildLogsResult
 import dev.h1s97x.cnbpocket.data.model.BuildStageResult
 import dev.h1s97x.cnbpocket.data.model.BuildStatusResult
 import dev.h1s97x.cnbpocket.data.model.CnbUser
+import dev.h1s97x.cnbpocket.data.model.CommitStatuses
 import dev.h1s97x.cnbpocket.data.model.Issue
 import dev.h1s97x.cnbpocket.data.model.IssueComment
+import dev.h1s97x.cnbpocket.data.model.MergePullForm
+import dev.h1s97x.cnbpocket.data.model.MergePullResult
 import dev.h1s97x.cnbpocket.data.model.PatchIssueCommentForm
 import dev.h1s97x.cnbpocket.data.model.PatchIssueForm
 import dev.h1s97x.cnbpocket.data.model.PostIssueCommentForm
 import dev.h1s97x.cnbpocket.data.model.PostIssueForm
+import dev.h1s97x.cnbpocket.data.model.PostPullCommentForm
+import dev.h1s97x.cnbpocket.data.model.PostPullReviewForm
+import dev.h1s97x.cnbpocket.data.model.PullCommit
 import dev.h1s97x.cnbpocket.data.model.PullFile
 import dev.h1s97x.cnbpocket.data.model.PullRequest
+import dev.h1s97x.cnbpocket.data.model.PullReview
 import dev.h1s97x.cnbpocket.data.model.RankLanguageList
 import dev.h1s97x.cnbpocket.data.model.RankResult
 import dev.h1s97x.cnbpocket.data.model.RepoCard
@@ -26,6 +33,7 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 import retrofit2.http.Streaming
@@ -178,6 +186,50 @@ interface CnbApi {
         @Query("page") page: Int = 1,
         @Query("page_size") pageSize: Int = 30,
     ): List<IssueComment>
+
+    @POST("{repo}/-/pulls/{number}/comments")
+    suspend fun createPullComment(
+        @Path("repo", encoded = true) repo: String,
+        @Path("number") number: String,
+        @Body form: PostPullCommentForm,
+    ): IssueComment
+
+    @GET("{repo}/-/pulls/{number}/commits")
+    suspend fun pullCommits(
+        @Path("repo", encoded = true) repo: String,
+        @Path("number") number: String,
+        @Query("page") page: Int = 1,
+        @Query("page_size") pageSize: Int = 30,
+    ): List<PullCommit>
+
+    @GET("{repo}/-/pulls/{number}/commit-statuses")
+    suspend fun pullCommitStatuses(
+        @Path("repo", encoded = true) repo: String,
+        @Path("number") number: String,
+    ): CommitStatuses
+
+    @GET("{repo}/-/pulls/{number}/reviews")
+    suspend fun pullReviews(
+        @Path("repo", encoded = true) repo: String,
+        @Path("number") number: String,
+        @Query("page") page: Int = 1,
+        @Query("page_size") pageSize: Int = 30,
+    ): List<PullReview>
+
+    /** 成功时只回 201 和空体，所以拿原始响应自己判状态码。 */
+    @POST("{repo}/-/pulls/{number}/reviews")
+    suspend fun createPullReview(
+        @Path("repo", encoded = true) repo: String,
+        @Path("number") number: String,
+        @Body form: PostPullReviewForm,
+    ): Response<ResponseBody>
+
+    @PUT("{repo}/-/pulls/{number}/merge")
+    suspend fun mergePull(
+        @Path("repo", encoded = true) repo: String,
+        @Path("number") number: String,
+        @Body form: MergePullForm,
+    ): MergePullResult
 
     @GET("{repo}/-/git/branches")
     suspend fun branches(
