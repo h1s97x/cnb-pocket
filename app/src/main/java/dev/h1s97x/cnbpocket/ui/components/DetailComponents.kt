@@ -24,12 +24,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.h1s97x.cnbpocket.data.model.Label
 import dev.h1s97x.cnbpocket.ui.UiState
 import dev.h1s97x.cnbpocket.ui.theme.CnbMono
+import dev.h1s97x.cnbpocket.ui.theme.LocalCnbSemanticColors
 
 /** 顶栏高度固定，标题区字号缩放封顶，系统大字号下两行标题才不会被裁掉。 */
 @Composable
@@ -42,7 +44,7 @@ fun TopBarTitle(title: String, subtitle: String? = null) {
             Text(
                 title,
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -65,23 +67,24 @@ fun StatusChip(
     text: String,
     modifier: Modifier = Modifier,
 ) {
-    val color = when (text.lowercase()) {
-        "success", "merged", "approved", "mergeable", "open" -> MaterialTheme.colorScheme.primary
-        "error", "failed", "conflict", "changes_requested" -> MaterialTheme.colorScheme.error
-        "closed", "cancel", "cancelled", "skipped" -> MaterialTheme.colorScheme.onSurfaceVariant
-        else -> MaterialTheme.colorScheme.tertiary
+    val semantic = LocalCnbSemanticColors.current
+    val state = text.lowercase().substringBefore(" · ")
+    val color = when (state) {
+        "open", "success", "merged", "approved", "mergeable", "passed" -> semantic.success
+        "failed", "error", "conflict", "changes_requested", "failure" -> semantic.danger
+        else -> semantic.neutral
     }
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(999.dp),
+        shape = RoundedCornerShape(6.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Text(
             text,
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Medium,
             color = color,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
         )
     }
 }
@@ -100,7 +103,7 @@ fun LabelFlow(
     ) {
         labels.forEach { label ->
             Surface(
-                shape = RoundedCornerShape(999.dp),
+                shape = RoundedCornerShape(6.dp),
                 color = MaterialTheme.colorScheme.secondaryContainer,
             ) {
                 Text(
@@ -122,7 +125,7 @@ fun SectionHeading(
     Text(
         text,
         style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.ExtraBold,
+        fontWeight = FontWeight.SemiBold,
         modifier = modifier,
     )
 }
@@ -149,7 +152,24 @@ fun LoadMoreRow(
                 )
                 Text("加载中…", modifier = Modifier.padding(start = 8.dp))
             }
-            error != null -> TextButton(onClick = onRetry) { Text("加载失败，点此重试") }
+            error != null -> Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                val detail = error.trim()
+                if (detail.isNotEmpty()) {
+                    Text(
+                        text = detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                TextButton(onClick = onRetry) {
+                    Text(if (detail.isEmpty()) "加载失败，点此重试" else "点此重试")
+                }
+            }
             hasMore -> TextButton(onClick = onLoadMore) { Text("加载更多") }
         }
     }
@@ -206,7 +226,7 @@ fun DetailCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
@@ -238,7 +258,7 @@ fun UncertainBanner(
             Text(
                 title,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onErrorContainer,
             )
             error?.takeIf { it.isNotBlank() }?.let {

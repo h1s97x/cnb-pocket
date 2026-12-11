@@ -11,6 +11,8 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -21,76 +23,96 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.h1s97x.cnbpocket.R
 
-private val Nunito = FontFamily(
-    Font(R.font.nunito, FontWeight.Normal),
-    Font(R.font.nunito, FontWeight.Medium),
-    Font(R.font.nunito, FontWeight.SemiBold),
-    Font(R.font.nunito, FontWeight.Bold),
-    Font(R.font.nunito, FontWeight.ExtraBold),
-    Font(R.font.nunito, FontWeight.Black),
-)
+internal val LocalCnbSemanticColors = staticCompositionLocalOf { LightSemanticColors }
 
 internal val CnbMono = FontFamily(
     Font(R.font.geist_mono, FontWeight.Normal),
     Font(R.font.geist_mono, FontWeight.Medium),
 )
 
-private val LightColors = lightColorScheme(
-    primary = CnbBlue,
+internal val LightColors = lightColorScheme(
+    primary = CnbOrangeInk,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFD9E5FF),
-    onPrimaryContainer = Color(0xFF0A2E63),
-    background = Color(0xFFF8F9FC),
-    surface = Color(0xFFF8F9FC),
-    surfaceContainerLow = Color(0xFFFFFFFF),
-    surfaceContainer = Color(0xFFEEF1F6),
-    surfaceContainerHigh = Color(0xFFE7EBF2),
+    primaryContainer = Color(0xFFFFE4D1),
+    onPrimaryContainer = Color(0xFF4A1A00),
+    secondary = Color(0xFF5F5B57),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFEDE9E4),
+    onSecondaryContainer = Color(0xFF211F1D),
+    tertiary = Color(0xFF6B5B4D),
+    onTertiary = Color.White,
+    background = Color(0xFFFAF9F7),
+    onBackground = CnbInk,
+    surface = Color(0xFFFAF9F7),
     onSurface = CnbInk,
-    onSurfaceVariant = Color(0xFF66707D),
-    outlineVariant = Color(0xFFDDE2E9),
+    surfaceVariant = Color(0xFFF0EDE9),
+    onSurfaceVariant = Color(0xFF5F5B57),
+    outline = Color(0xFF8A8580),
+    outlineVariant = Color(0xFFE2DED9),
+    surfaceContainerLow = Color.White,
+    surfaceContainer = Color(0xFFF4F2EF),
+    surfaceContainerHigh = Color(0xFFEAE7E3),
+    surfaceContainerHighest = Color(0xFFE5E1DC),
     error = CnbDanger,
+    onError = Color.White,
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF410002),
 )
 
-private val DarkColors = darkColorScheme(
-    primary = CnbBlueDark,
-    onPrimary = Color(0xFF00344F),
-    primaryContainer = Color(0xFF194B72),
-    onPrimaryContainer = Color(0xFFCBE6FF),
+internal val DarkColors = darkColorScheme(
+    primary = CnbOrangeOnDark,
+    onPrimary = Color(0xFF3A1800),
+    primaryContainer = Color(0xFF5A2A0A),
+    onPrimaryContainer = Color(0xFFFFDBC7),
+    secondary = Color(0xFFC9C5C0),
+    onSecondary = Color(0xFF31302E),
+    secondaryContainer = Color(0xFF302E2C),
+    onSecondaryContainer = Color(0xFFE6E1DC),
+    tertiary = Color(0xFFD7C2B0),
+    onTertiary = Color(0xFF3B2E22),
     background = CnbSurfaceDark,
+    onBackground = Color(0xFFECEAE7),
     surface = CnbSurfaceDark,
+    onSurface = Color(0xFFECEAE7),
+    surfaceVariant = Color(0xFF262422),
+    onSurfaceVariant = Color(0xFFABA7A2),
+    outline = Color(0xFF76726E),
+    outlineVariant = Color(0xFF3D3A37),
     surfaceContainerLow = CnbCardDark,
-    surfaceContainer = Color(0xFF242930),
-    surfaceContainerHigh = Color(0xFF2B3138),
-    onSurface = Color(0xFFE0E3E7),
-    onSurfaceVariant = Color(0xFF8C9198),
-    outlineVariant = Color(0xFF353A40),
-    error = Color(0xFFFFB4AB),
+    surfaceContainer = Color(0xFF242321),
+    surfaceContainerHigh = Color(0xFF2E2C2A),
+    surfaceContainerHighest = Color(0xFF383633),
+    error = CnbDangerDark,
+    onError = Color(0xFF690005),
+    errorContainer = Color(0xFF93000A),
+    onErrorContainer = Color(0xFFFFDAD6),
 )
 
 private val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(10.dp),
+    large = RoundedCornerShape(12.dp),
+    extraLarge = RoundedCornerShape(16.dp),
 )
 
 private val AppTypography = Typography(
-    displaySmall = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.Black, fontSize = 32.sp, lineHeight = 40.sp, letterSpacing = (-0.02).sp),
-    headlineSmall = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, lineHeight = 32.sp),
-    titleLarge = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, lineHeight = 28.sp),
-    titleMedium = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 24.sp),
-    bodyLarge = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp),
-    labelLarge = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 20.sp),
-    labelMedium = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.Bold, fontSize = 12.sp, lineHeight = 16.sp),
-    labelSmall = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.08.sp),
+    displaySmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 32.sp, lineHeight = 40.sp, letterSpacing = (-0.02).sp),
+    headlineSmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 32.sp),
+    titleLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 28.sp),
+    titleMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 24.sp),
+    bodyLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp),
+    bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp),
+    bodySmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp),
+    labelLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp),
+    labelMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
+    labelSmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.08.sp),
 )
 
 @Composable
 fun CnbPocketTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -100,11 +122,14 @@ fun CnbPocketTheme(
         darkTheme -> DarkColors
         else -> LightColors
     }
+    val semanticColors = if (darkTheme) DarkSemanticColors else LightSemanticColors
 
-    MaterialTheme(
-        colorScheme = colors,
-        typography = AppTypography,
-        shapes = AppShapes,
-        content = content,
-    )
+    CompositionLocalProvider(LocalCnbSemanticColors provides semanticColors) {
+        MaterialTheme(
+            colorScheme = colors,
+            typography = AppTypography,
+            shapes = AppShapes,
+            content = content,
+        )
+    }
 }
