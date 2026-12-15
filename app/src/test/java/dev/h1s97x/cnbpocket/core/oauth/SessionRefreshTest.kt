@@ -250,6 +250,70 @@ class SessionRefreshTest {
         assertEquals(listOf(host.id), memory.clearedHosts)
     }
 
+    @Test
+    fun refreshKeepsPersistedUsernameForColdStart() = runBlocking {
+        val memory = MemorySession()
+        assertTrue(memory.sessions.recordUsername(memory.initial.session, "alice"))
+        val current = requireNotNull(memory.sessions.snapshot())
+        val manager = OAuthTokenManager(memory.sessions) { tokens("account-a-refreshed") }
+
+        val refreshed = requireNotNull(manager.refresh(current))
+
+        assertEquals("alice", refreshed.tokens.username)
+        assertEquals("alice", memory.persistedTokens?.username)
+        assertEquals("TEST-ONLY-NOT-A-REAL-ACCESS-TOKEN-account-a-refreshed", refreshed.tokens.accessToken)
+    }
+
+    @Test
+    fun learningUsernameDuringRefreshDoesNotDiscardRefreshedCredentials() = runBlocking {
+        val memory = MemorySession()
+        val response = CompletableDeferred<StoredTokens>()
+        val manager = OAuthTokenManager(memory.sessions) { response.await() }
+        val refresh = async(start = CoroutineStart.UNDISPATCHED) { manager.refresh(memory.initial) }
+        assertTrue(memory.sessions.recordUsername(memory.initial.session, "alice"))
+        response.complete(tokens("account-a-refreshed"))
+
+        val refreshed = requireNotNull(refresh.await())
+
+        assertEquals("alice", refreshed.tokens.username)
+        assertEquals("alice", memory.persistedTokens?.username)
+        assertEquals("TEST-ONLY-NOT-A-REAL-ACCESS-TOKEN-account-a-refreshed", refreshed.tokens.accessToken)
+    }
+
+    @Test
+    fun usernameMetadataChangeDoesNotPreventRefreshingFailedToken() = runBlocking {
+        val memory = MemorySession()
+        assertTrue(memory.sessions.recordUsername(memory.initial.session, "alice"))
+        var refreshCalls = 0
+        val manager = OAuthTokenManager(memory.sessions) {
+            refreshCalls++
+            tokens("account-a-refreshed")
+        }
+
+        val refreshed = requireNotNull(manager.refresh(memory.initial))
+
+        assertEquals(1, refreshCalls)
+        assertEquals("alice", refreshed.tokens.username)
+        assertEquals("TEST-ONLY-NOT-A-REAL-ACCESS-TOKEN-account-a-refreshed", refreshed.tokens.accessToken)
+    }
+
+    @Test
+    fun invalidRefreshStillClearsSessionWhenUsernameWasLearnedInFlight() = runBlocking {
+        val memory = MemorySession()
+        val response = CompletableDeferred<Unit>()
+        val manager = OAuthTokenManager(memory.sessions) {
+            response.await()
+            throw CnbException.Unauthorized()
+        }
+        val refresh = async(start = CoroutineStart.UNDISPATCHED) { manager.refresh(memory.initial) }
+        assertTrue(memory.sessions.recordUsername(memory.initial.session, "alice"))
+        response.complete(Unit)
+
+        assertNull(refresh.await())
+        assertNull(memory.sessions.snapshot())
+        assertNull(memory.persistedTokens)
+    }
+
     private fun tokens(label: String) = StoredTokens(
         accessToken = "TEST-ONLY-NOT-A-REAL-ACCESS-TOKEN-$label",
         refreshToken = "TEST-ONLY-NOT-A-REAL-REFRESH-TOKEN-$label",

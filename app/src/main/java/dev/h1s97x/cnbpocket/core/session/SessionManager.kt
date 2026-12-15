@@ -38,6 +38,8 @@ class SessionManager internal constructor(
     }
     private val _session = MutableStateFlow(active?.session)
     val session = _session.asStateFlow()
+    private val _snapshot = MutableStateFlow(active)
+    val snapshotState = _snapshot.asStateFlow()
 
     @Synchronized
     fun current(): CnbSession? = active?.session
@@ -61,6 +63,7 @@ class SessionManager internal constructor(
         loginAttempt++
         val session = CnbSession(host, ++generation)
         active = SessionSnapshot(session, tokens, 0L)
+        _snapshot.value = active
         _session.value = session
         return session
     }
@@ -69,7 +72,21 @@ class SessionManager internal constructor(
     fun replaceTokens(expected: SessionSnapshot, tokens: StoredTokens): SessionSnapshot? {
         if (active !== expected) return null
         persist(expected.session.host, tokens)
-        return SessionSnapshot(expected.session, tokens, expected.revision + 1).also { active = it }
+        return SessionSnapshot(expected.session, tokens, expected.revision + 1).also {
+            active = it
+            _snapshot.value = it
+        }
+    }
+
+    @Synchronized
+    fun recordUsername(session: CnbSession, username: String): Boolean {
+        val current = active?.takeIf { it.session == session } ?: return false
+        if (current.tokens.username == username) return true
+        val stored = current.tokens.copy(username = username)
+        persist(session.host, stored)
+        active = SessionSnapshot(session, stored, current.revision + 1)
+        _snapshot.value = active
+        return true
     }
 
     @Synchronized
@@ -78,6 +95,7 @@ class SessionManager internal constructor(
         clear(expected.session.host.id)
         active = null
         generation++
+        _snapshot.value = null
         _session.value = null
         return true
     }
@@ -89,6 +107,7 @@ class SessionManager internal constructor(
         if (previous != null) clear(previous.session.host.id)
         active = null
         generation++
+        _snapshot.value = null
         _session.value = null
         return previous
     }

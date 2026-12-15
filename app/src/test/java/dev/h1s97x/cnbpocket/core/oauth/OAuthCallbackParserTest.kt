@@ -1,6 +1,7 @@
 package dev.h1s97x.cnbpocket.core.oauth
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -15,11 +16,13 @@ class OAuthCallbackParserTest {
     }
 
     @Test
-    fun mismatchedStateIsRejected() {
-        assertTrue(OAuthCallbackParser.parse(
+    fun mismatchedStateIsRejectedWithoutConsumingPendingAuthorization() {
+        val failure = OAuthCallbackParser.parse(
             "cnbpocket://oauth/callback?code=abc&state=attacker",
             "state-1",
-        ).isFailure)
+        ).exceptionOrNull()
+        assertTrue(failure is OAuthCallbackException)
+        assertFalse((failure as OAuthCallbackException).consumePending)
     }
 
     @Test
@@ -37,10 +40,21 @@ class OAuthCallbackParserTest {
     @Test
     fun authorizationErrorIsSurfaced() {
         val result = OAuthCallbackParser.parse(
-            "cnbpocket://oauth/callback?error=access_denied&error_description=User+cancelled&state=state-1",
+            "cnbpocket://oauth/callback?error=server_error&error_description=User+cancelled&state=state-1",
             "state-1",
         )
         assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("User cancelled"))
+        assertTrue((result.exceptionOrNull() as OAuthCallbackException).consumePending)
+    }
+
+    @Test
+    fun deniedAuthorizationHasClearCancellationMessageAndConsumesPending() {
+        val failure = OAuthCallbackParser.parse(
+            "cnbpocket://oauth/callback?error=access_denied&state=state-1",
+            "state-1",
+        ).exceptionOrNull() as OAuthCallbackException
+        assertTrue(failure.message.orEmpty().contains("取消"))
+        assertTrue(failure.consumePending)
     }
 
     @Test

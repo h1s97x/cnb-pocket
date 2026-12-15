@@ -9,20 +9,39 @@ data class OAuthCallback(
     val state: String,
 )
 
+class OAuthCallbackException(
+    message: String,
+    val consumePending: Boolean,
+) : IllegalArgumentException(message)
+
 object OAuthCallbackParser {
     fun parse(callback: String, expectedState: String): Result<OAuthCallback> = runCatching {
         val uri = URI(callback)
-        require(uri.scheme.equals("cnbpocket", ignoreCase = true)) { "不是 CNB Pocket 的授权回调" }
-        require(uri.host.equals("oauth", ignoreCase = true) && uri.port == -1) { "授权回调地址无效" }
-        require(uri.path == "/callback" && uri.fragment == null) { "授权回调路径无效" }
-        val params = parseQuery(uri.rawQuery)
-        val state = params["state"] ?: throw IllegalArgumentException("授权回调缺少 state，请重新登录")
-        require(MessageDigest.isEqual(state.toByteArray(), expectedState.toByteArray())) {
-            "授权状态校验失败，请重新登录"
+        if (!uri.scheme.equals("cnbpocket", ignoreCase = true)) {
+            throw OAuthCallbackException("不是 CNB Pocket 的授权回调", consumePending = false)
         }
-        params["error"]?.let { throw IllegalArgumentException(params["error_description"] ?: "CNB 拒绝了本次授权") }
+        if (!uri.host.equals("oauth", ignoreCase = true) || uri.port != -1) {
+            throw OAuthCallbackException("授权回调地址无效", consumePending = false)
+        }
+        if (uri.path != "/callback" || uri.fragment != null) {
+            throw OAuthCallbackException("授权回调路径无效", consumePending = false)
+        }
+        val params = parseQuery(uri.rawQuery)
+        val state = params["state"]
+            ?: throw OAuthCallbackException("授权回调缺少 state，请重新登录", consumePending = false)
+        if (!MessageDigest.isEqual(state.toByteArray(), expectedState.toByteArray())) {
+            throw OAuthCallbackException("授权状态校验失败，请重新登录", consumePending = false)
+        }
+        params["error"]?.let { error ->
+            val message = if (error == "access_denied") {
+                "你已取消 CNB 授权，可重新发起登录。"
+            } else {
+                params["error_description"] ?: "CNB 拒绝了本次授权"
+            }
+            throw OAuthCallbackException(message, consumePending = true)
+        }
         val code = params["code"]?.takeIf { it.isNotBlank() }
-            ?: throw IllegalArgumentException("授权回调缺少 code，请重新登录")
+            ?: throw OAuthCallbackException("授权回调缺少 code，请重新登录", consumePending = true)
         OAuthCallback(code, state)
     }
 

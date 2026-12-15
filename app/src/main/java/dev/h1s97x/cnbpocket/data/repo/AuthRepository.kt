@@ -1,11 +1,13 @@
 package dev.h1s97x.cnbpocket.data.repo
 
+import dev.h1s97x.cnbpocket.BuildConfig
 import dev.h1s97x.cnbpocket.core.CnbHost
 import dev.h1s97x.cnbpocket.core.net.CnbException
 import dev.h1s97x.cnbpocket.core.net.CnbClientFactory
 import dev.h1s97x.cnbpocket.core.net.cnbCall
 import dev.h1s97x.cnbpocket.core.oauth.OAUTH_REDIRECT_URI
 import dev.h1s97x.cnbpocket.core.oauth.OAuthClient
+import dev.h1s97x.cnbpocket.core.oauth.OAuthCallbackException
 import dev.h1s97x.cnbpocket.core.oauth.OAuthCallbackParser
 import dev.h1s97x.cnbpocket.core.oauth.toStoredTokens
 import dev.h1s97x.cnbpocket.core.session.SessionManager
@@ -27,27 +29,26 @@ class AuthRepository(
     private val sessions: SessionManager,
     private val clients: CnbClientFactory,
     private val oauth: OAuthClient,
+    private val clearAccountData: suspend (hostId: String, username: String?) -> Unit = { _, _ -> },
 ) {
 
     val host: CnbHost get() = sessions.current()?.host ?: settings.host()
 
     fun hasToken(): Boolean = sessions.current() != null
 
-    /** 最近一次确认过的登录用户名；本地数据按它隔离，未知时不读写。 */
-    @Volatile
-    private var knownUsername: String? = null
-
-    fun username(): String? = knownUsername
+    fun username(): String? = sessions.snapshot()?.tokens?.username
 
     fun tokenTail(): String? = sessions.snapshot()?.tokens?.accessToken?.takeLast(4)
 
     fun usesOAuth(): Boolean = sessions.snapshot()?.tokens?.isOAuth == true
 
-    fun oauthClientId(host: CnbHost = this.host): String? = settings.oauthClientId(host.id)
+    fun oauthClientId(host: CnbHost = this.host): String? =
+        settings.oauthClientId(host.id) ?: BuildConfig.CNB_OAUTH_CLIENT_ID
+            .takeIf { host == CnbHost.CNB_COOL && it.isNotBlank() }
 
     fun authorizationUri(host: CnbHost, clientId: String): Result<String> = runCatching {
         validateHost(host)
-        require(clientId.isNotBlank()) { "先填入 CNB OAuth 应用的 Client ID" }
+        require(clientId.isNotBlank()) { "此版本尚未接通浏览器授权，请使用访问令牌登录，或继续免登录浏览。" }
         val state = oauth.newState()
         tokens.savePendingOAuth(
             PendingOAuth(
@@ -67,15 +68,17 @@ class AuthRepository(
             ?: return Result.failure(CnbException.InvalidInput("没有待完成的授权，请重新发起登录。"))
         if (System.currentTimeMillis() / 1000 - pending.createdAt > 600) {
             tokens.clearPendingOAuth()
-            return Result.failure(CnbException.InvalidInput("授权已超时，请重新登录。"))
+            return Result.failure(CnbException.InvalidInput("授权已超时，请重新授权。"))
         }
         val parsed = OAuthCallbackParser.parse(callback, pending.state).getOrElse { error ->
+            if ((error as? OAuthCallbackException)?.consumePending != false) tokens.clearPendingOAuth()
             return Result.failure(CnbException.InvalidInput(error.message ?: "授权回调无效"))
         }
+        // 授权码只能用一次：state 校验通过后立刻消费待授权记录，同一个回调不能重放。
+        tokens.clearPendingOAuth()
         val host = runCatching { CnbHost.custom(pending.apiBase, pending.webBase) }
             .getOrElse {
-                tokens.clearPendingOAuth()
-                return Result.failure(CnbException.InvalidInput("授权实例地址无效，请重新登录。"))
+                return Result.failure(CnbException.InvalidInput("授权实例地址无效，请重新授权。"))
             }
         val attempt = sessions.beginLogin()
         val exchanged = try {
@@ -86,9 +89,14 @@ class AuthRepository(
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            return Result.failure(error as? CnbException ?: CnbException.InvalidInput(error.message ?: "授权失败"))
+            return Result.failure(
+                when (error) {
+                    is CnbException.Unauthorized -> CnbException.InvalidInput("授权码已失效或已被使用，请重新授权。")
+                    is CnbException -> error
+                    else -> CnbException.InvalidInput(error.message ?: "授权失败")
+                },
+            )
         }
-        tokens.clearPendingOAuth()
         return validateLogin(host, exchanged, attempt).onSuccess {
             settings.saveOAuthClientId(host.id, pending.clientId)
         }
@@ -108,7 +116,10 @@ class AuthRepository(
         val session = sessions.current() ?: return Result.failure(CnbException.Unauthorized())
         return try {
             val user = cnbCall { clients.api(session).currentUser() }
-            knownUsername = user.username
+            currentCoroutineContext().ensureActive()
+            if (!sessions.recordUsername(session, user.username)) {
+                throw CancellationException("账号请求所属会话已失效。")
+            }
             Result.success(user)
         } catch (error: CancellationException) {
             throw error
@@ -129,10 +140,16 @@ class AuthRepository(
     }
 
     suspend fun signOut() {
-        val stored = sessions.signOut()?.tokens
-        knownUsername = null
+        val ended = sessions.signOut()
+        val stored = ended?.tokens
         tokens.clearPendingOAuth()
         clients.invalidate()
+        val hostId = ended?.session?.host?.id
+        if (hostId != null) {
+            withContext(NonCancellable) {
+                runCatching { clearAccountData(hostId, stored?.username) }
+            }
+        }
         if (stored != null && stored.isOAuth) {
             val webBase = stored.oauthBaseUrl.orEmpty()
             val clientId = stored.clientId.orEmpty()
@@ -151,10 +168,9 @@ class AuthRepository(
     ): Result<CnbUser> = try {
         val user = cnbCall { clients.validateCredentials(host, candidate.accessToken) }
         currentCoroutineContext().ensureActive()
-        sessions.activate(host, candidate, attempt)
+        sessions.activate(host, candidate.copy(username = user.username), attempt)
             ?: throw CancellationException("登录请求已被替换或取消。")
         clients.invalidate()
-        knownUsername = user.username
         Result.success(user)
     } catch (error: CancellationException) {
         throw error

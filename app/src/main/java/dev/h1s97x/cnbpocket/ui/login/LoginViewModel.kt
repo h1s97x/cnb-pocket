@@ -18,16 +18,18 @@ data class LoginUiState(
     val oauthClientId: String = "",
     val token: String = "",
     val busy: Boolean = false,
+    val awaitingAuthorization: Boolean = false,
+    val authorizationReturned: Boolean = false,
+    val completingOAuth: Boolean = false,
     val error: CnbException? = null,
 ) {
     val canSubmitOAuth: Boolean get() = !busy && oauthClientId.isNotBlank()
-    val canSubmit: Boolean get() = !busy && token.trim().length >= MIN_TOKEN_LENGTH
 }
 
 class LoginViewModel(private val auth: AuthRepository) : ViewModel() {
 
     private val _state = MutableStateFlow(
-        LoginUiState(oauthClientId = auth.oauthClientId().orEmpty()),
+        LoginUiState(apiBase = auth.host.apiBase, webBase = auth.host.webBase, oauthClientId = auth.oauthClientId().orEmpty()),
     )
     val state = _state.asStateFlow()
     private val requests = RequestExecutor(viewModelScope)
@@ -35,14 +37,17 @@ class LoginViewModel(private val auth: AuthRepository) : ViewModel() {
     fun onApiBaseChange(value: String) {
         val host = CnbHost.custom(value, _state.value.webBase)
         _state.update {
-            it.copy(apiBase = value, oauthClientId = auth.oauthClientId(host).orEmpty(), error = null)
+            it.copy(
+                apiBase = value,
+                oauthClientId = auth.oauthClientId(host).orEmpty(),
+                awaitingAuthorization = false,
+                authorizationReturned = false,
+                error = null,
+            )
         }
     }
 
     fun onWebBaseChange(value: String) = _state.update { it.copy(webBase = value, error = null) }
-
-    fun onOAuthClientIdChange(value: String) =
-        _state.update { it.copy(oauthClientId = value, error = null) }
 
     fun onTokenChange(value: String) = _state.update { it.copy(token = value, error = null) }
 
@@ -50,22 +55,60 @@ class LoginViewModel(private val auth: AuthRepository) : ViewModel() {
         if (_state.value.busy) return
         val host = currentHost()
         auth.authorizationUri(host, _state.value.oauthClientId)
-            .onSuccess(onAuthorizationUrl)
-            .onFailure { showError(it) }
+            .onSuccess { url ->
+                val opened = runCatching { onAuthorizationUrl(url) }
+                if (opened.isSuccess) {
+                    _state.update {
+                        it.copy(awaitingAuthorization = true, authorizationReturned = false, error = null)
+                    }
+                } else {
+                    _state.update {
+                        it.copy(
+                            awaitingAuthorization = false,
+                            authorizationReturned = false,
+                            error = CnbException.InvalidInput("无法打开浏览器，请重试或检查系统浏览器设置。"),
+                        )
+                    }
+                }
+            }
+            .onFailure { error ->
+                _state.update { it.copy(awaitingAuthorization = false, authorizationReturned = false) }
+                showError(error)
+            }
     }
 
-    fun completeOAuth(callback: String, onHandled: () -> Unit = {}) {
-        if (_state.value.busy) {
-            onHandled()
-            return
+    fun cancelAuthorization() {
+        if (_state.value.busy) return
+        _state.update { it.copy(awaitingAuthorization = false, authorizationReturned = false) }
+    }
+
+    fun onReturnedToApp() {
+        val current = _state.value
+        if (current.awaitingAuthorization && !current.busy && !current.authorizationReturned) {
+            _state.update { it.copy(authorizationReturned = true) }
         }
-        _state.update { it.copy(busy = true, error = null) }
+    }
+
+    fun completeOAuth(callback: String) {
+        if (_state.value.busy) return
+        _state.update {
+            it.copy(
+                busy = true,
+                completingOAuth = true,
+                awaitingAuthorization = false,
+                authorizationReturned = false,
+                error = null,
+            )
+        }
         requests.execute(
             block = { auth.completeOAuth(callback).getOrThrow() },
             onResult = { result ->
-                result.onSuccess { _state.update { it.copy(busy = false) } }
-                    .onFailure { error -> _state.update { it.copy(busy = false) }; showError(error) }
-                onHandled()
+                result.onSuccess {
+                    _state.update { it.copy(busy = false, completingOAuth = false) }
+                }.onFailure { error ->
+                    _state.update { it.copy(busy = false, completingOAuth = false) }
+                    showError(error)
+                }
             },
         )
     }

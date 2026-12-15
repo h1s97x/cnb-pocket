@@ -167,16 +167,22 @@ class OAuthTokenManager internal constructor(
 
     suspend fun refresh(failed: SessionSnapshot): SessionSnapshot? = mutex.withLock {
         val current = sessions.snapshot(failed.session) ?: return@withLock null
-        if (current !== failed) return@withLock current
+        if (current.tokens.accessToken != failed.tokens.accessToken) return@withLock current
         if (!current.tokens.isOAuth) return@withLock null
 
         val refreshed = try {
             refreshTokens(current.tokens)
         } catch (_: CnbException.Unauthorized) {
-            sessions.invalidate(current)
+            sessions.snapshot(current.session)?.takeIf {
+                it.tokens.accessToken == current.tokens.accessToken
+            }?.let(sessions::invalidate)
             return@withLock null
         }
-        sessions.replaceTokens(current, refreshed)
+        // 账号信息可能在刷新期间落盘，但不能因此丢弃仍属于当前令牌的刷新结果。
+        val latest = sessions.snapshot(current.session) ?: return@withLock null
+        if (latest.tokens.accessToken != current.tokens.accessToken) return@withLock latest
+        val stored = latest.tokens.username?.let { refreshed.copy(username = it) } ?: refreshed
+        sessions.replaceTokens(latest, stored)
     }
 }
 

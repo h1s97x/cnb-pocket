@@ -15,6 +15,7 @@ data class StoredTokens(
     val expiresAt: Long? = null,
     val clientId: String? = null,
     val oauthBaseUrl: String? = null,
+    val username: String? = null,
 ) {
     val isOAuth: Boolean get() = refreshToken != null && clientId != null && oauthBaseUrl != null
     val isUsable: Boolean

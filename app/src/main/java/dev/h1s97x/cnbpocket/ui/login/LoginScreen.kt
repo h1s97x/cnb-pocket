@@ -1,9 +1,9 @@
 package dev.h1s97x.cnbpocket.ui.login
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,14 +15,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -42,6 +47,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -53,6 +59,7 @@ import dev.h1s97x.cnbpocket.ui.components.ErrorText
 @Composable
 fun LoginScreen(
     auth: AuthRepository,
+    onBack: () -> Unit,
     oauthCallback: String? = null,
     onOAuthCallbackHandled: () -> Unit = {},
     viewModel: LoginViewModel = viewModel(factory = viewModelFactory {
@@ -62,152 +69,133 @@ fun LoginScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val browser = LocalUriHandler.current
     var advanced by rememberSaveable { mutableStateOf(false) }
+    var instance by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(oauthCallback) {
         if (oauthCallback != null) {
-            viewModel.completeOAuth(oauthCallback, onOAuthCallbackHandled)
+            viewModel.completeOAuth(oauthCallback)
+            onOAuthCallbackHandled()
         }
     }
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onReturnedToApp()
+        onPauseOrDispose {}
+    }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        "CNB Pocket",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                },
-            )
-        },
-    ) { padding ->
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text("登录 CNB") },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                }
+            },
+        )
+    }) { padding ->
         Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 20.dp),
+            Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()
+                .verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Surface(
-                    modifier = Modifier.size(56.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text("CNB", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
-                    }
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        "连接你的 CNB",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                    Text(
-                        "浏览器授权 · 令牌只保存在这台设备",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
+            Text("让你的项目随身可用", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(
-                "推荐使用 CNB 授权登录：跳转浏览器确认权限后自动返回，访问令牌到期后会自动续期，无需再手动粘贴长令牌。",
+                "登录后查看个人仓库、关注动态和工作项。现在不登录也可以返回继续浏览公开项目。",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-
-            OutlinedTextField(
-                value = state.oauthClientId,
-                onValueChange = viewModel::onOAuthClientIdChange,
-                label = { Text("OAuth Client ID") },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            )
-            Text(
-                "Client ID 来自 CNB 已审核登记的 OAuth 应用；回调地址填 cnbpocket://oauth/callback。应用内不保存 Client Secret。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
             state.error?.let { ErrorText(it) }
 
-            Button(
-                onClick = { viewModel.startOAuth(browser::openUri) },
-                enabled = state.canSubmitOAuth,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
-            ) {
-                if (state.busy) {
-                    CircularProgressIndicator(
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(18.dp).semantics { contentDescription = "正在连接" },
-                    )
-                    Spacer(Modifier.width(8.dp))
+            if (state.oauthClientId.isNotBlank()) {
+                when {
+                    state.completingOAuth -> {
+                        Column(
+                            Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            CircularProgressIndicator(
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(22.dp).semantics { contentDescription = "正在完成登录" },
+                            )
+                            Text("正在完成登录…", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    state.awaitingAuthorization -> {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            ),
+                        ) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("等待浏览器授权…", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "请在浏览器中确认授权，完成后会自动返回应用。",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                if (state.authorizationReturned) {
+                                    Text(
+                                        "未收到授权结果。如果已在浏览器取消或关闭页面，可重新授权或取消。",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Button(
+                                        onClick = { viewModel.startOAuth { browser.openUri(it) } },
+                                        enabled = state.canSubmitOAuth,
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                    ) { Text("重新打开浏览器") }
+                                    TextButton(
+                                        onClick = viewModel::cancelAuthorization,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) { Text("取消等待") }
+                                }
+                            }
+                        }
+                    }
+                    else -> {
+                        Button(
+                            onClick = { viewModel.startOAuth { browser.openUri(it) } },
+                            enabled = state.canSubmitOAuth,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                        ) { Text("使用 CNB 授权登录") }
+                        Text(
+                            "会打开系统浏览器，在 CNB 确认授权后自动返回应用，无需填写应用参数。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 Text(
-                    if (state.busy) "正在连接…" else "在浏览器中授权 CNB",
-                    fontWeight = FontWeight.ExtraBold,
+                    "基础浏览需要账号资料、账号互动与仓库基本信息的读权限；其他功能按需授权，无需授予写权限。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-
-            TextButton(
-                onClick = { advanced = !advanced },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(if (advanced) "收起高级选项" else "高级：实例地址 / 手动访问令牌")
-            }
-
-            if (advanced) {
-                HorizontalDivider()
-                OutlinedTextField(
-                    value = state.apiBase,
-                    onValueChange = viewModel::onApiBaseChange,
-                    label = { Text("接口地址（API）") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
-                )
-                OutlinedTextField(
-                    value = state.webBase,
-                    onValueChange = viewModel::onWebBaseChange,
-                    label = { Text("站点地址（网页）") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-                )
-                TextButton(
-                    onClick = {
-                        viewModel.onApiBaseChange("https://api.cnb.cool/")
-                        viewModel.onWebBaseChange("https://cnb.cool")
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("恢复默认公有云地址")
-                }
-
-                HorizontalDivider()
+            } else {
                 Text(
-                    "手动访问令牌（备用）",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-                Text(
-                    "OAuth 应用尚未登记时，可在个人设置 → 访问令牌中创建令牌。基础功能只需 account-profile、account-engage、repo-basic-info 的读权限；其他功能按需授予 r，不需要 repo-code。",
+                    "当前构建没有配置可用的 CNB 应用授权身份，暂时无法使用浏览器授权。可展开下方“高级方式”使用访问令牌登录，或继续免登录浏览公开项目。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+
+            TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("暂不登录，继续浏览") }
+            HorizontalDivider()
+            TextButton(onClick = { advanced = !advanced }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (advanced) "收起高级方式" else "高级方式（访问令牌 / 企业实例）")
+            }
+            if (advanced) {
+                Text("使用访问令牌登录", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "在 CNB 的个人设置 → 访问令牌中创建并复制令牌，然后粘贴到下方。令牌仅加密保存在这台设备。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = { browser.openUri(state.webBase) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("打开 CNB 网站")
+                }
                 OutlinedTextField(
                     value = state.token,
                     onValueChange = viewModel::onTokenChange,
@@ -220,11 +208,48 @@ fun LoginScreen(
                 )
                 Button(
                     onClick = viewModel::submit,
-                    enabled = state.canSubmit,
-                    shape = RoundedCornerShape(12.dp),
+                    enabled = !state.busy,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                 ) {
-                    Text(if (state.busy) "校验中…" else "使用访问令牌登录", fontWeight = FontWeight.ExtraBold)
+                    if (state.busy && !state.completingOAuth) {
+                        CircularProgressIndicator(
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(18.dp).semantics { contentDescription = "正在登录" },
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(if (state.busy && !state.completingOAuth) "正在登录…" else "登录", fontWeight = FontWeight.Bold)
+                }
+                Text(
+                    "基础浏览需要账号资料、账号互动与仓库基本信息的读权限；其他功能按需授权，无需授予写权限。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                HorizontalDivider()
+                TextButton(onClick = { instance = !instance }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (instance) "收起实例设置" else "企业 / 私有实例设置")
+                }
+                if (instance) {
+                    OutlinedTextField(
+                        value = state.apiBase,
+                        onValueChange = viewModel::onApiBaseChange,
+                        label = { Text("接口地址（API）") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
+                    )
+                    OutlinedTextField(
+                        value = state.webBase,
+                        onValueChange = viewModel::onWebBaseChange,
+                        label = { Text("站点地址（网页）") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                    )
+                    TextButton(onClick = {
+                        viewModel.onApiBaseChange("https://api.cnb.cool/")
+                        viewModel.onWebBaseChange("https://cnb.cool")
+                    }) { Text("恢复默认公有云地址") }
                 }
             }
         }
