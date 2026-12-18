@@ -28,6 +28,8 @@ import dev.h1s97x.cnbpocket.data.model.PullReview
 import dev.h1s97x.cnbpocket.data.model.RepoCard
 import dev.h1s97x.cnbpocket.data.model.RepoContent
 import dev.h1s97x.cnbpocket.data.model.RepoFile
+import dev.h1s97x.cnbpocket.data.model.RepoReadme
+import dev.h1s97x.cnbpocket.data.model.readmeEntry
 import dev.h1s97x.cnbpocket.data.model.Release
 import java.util.Base64
 import retrofit2.HttpException
@@ -270,49 +272,21 @@ class RepoRepository(
         if (path.isNullOrBlank()) api.rootContents(repo, ref) else api.pathContents(repo, encodePath(path), ref)
     }
 
+    suspend fun readme(session: CnbSession, repo: String, ref: String? = null): RepoReadme {
+        val directory = contents(session, repo, ref = ref)
+        val entry = directory.readmeEntry()
+        return RepoReadme(directory, entry?.let { file(session, repo, it.path, ref) })
+    }
+
     suspend fun file(session: CnbSession, repo: String, path: String, ref: String? = null): RepoFile = cnbCall {
-        decodeFile(api(session).pathContents(repo, encodePath(path), ref))
+        decodeRepoFile(api(session).pathContents(repo, encodePath(path), ref))
     }
 
     /** file_path 是通配路径段：保留斜杠、逐段编码，否则空格等字符会让 URL 解析失败。 */
     private fun encodePath(path: String): String =
         path.split('/').filter { it.isNotEmpty() }.joinToString("/") { Uri.encode(it) }
 
-    private fun decodeFile(content: RepoContent): RepoFile {
-        val path = content.path
-        val size = content.lfsSize ?: content.size
-        when (content.type) {
-            "lfs" -> return RepoFile(path, size, null, unsupportedReason = "这是 LFS 文件，暂不支持预览。")
-            "tree" -> return RepoFile(path, size, null, unsupportedReason = "这是目录。")
-            "empty" -> return RepoFile(path, size, null, unsupportedReason = "这个文件是空的。")
-        }
-        if (size > MAX_PREVIEW_BYTES) {
-            return RepoFile(path, size, null, unsupportedReason = "文件超过 ${MAX_PREVIEW_BYTES / 1024} KB，暂不支持预览。")
-        }
-        val encoded = content.content
-        if (encoded.isNullOrEmpty()) return RepoFile(path, size, null, unsupportedReason = "这个文件没有内容。")
-        val bytes = try {
-            Base64.getDecoder().decode(encoded)
-        } catch (_: IllegalArgumentException) {
-            return RepoFile(path, size, null, unsupportedReason = "文件内容无法解码。")
-        }
-        if (bytes.take(BINARY_SNIFF_BYTES).any { it == 0.toByte() }) {
-            return RepoFile(path, size, null, unsupportedReason = "看起来是二进制文件，暂不支持预览。")
-        }
-        val text = bytes.decodeToString()
-        val truncated = text.length > MAX_PREVIEW_CHARS
-        return RepoFile(
-            path = path,
-            size = size,
-            text = if (truncated) text.take(MAX_PREVIEW_CHARS) else text,
-            truncated = truncated,
-        )
-    }
-
     private companion object {
-        const val MAX_PREVIEW_BYTES = 512L * 1024
-        const val MAX_PREVIEW_CHARS = 120_000
-        const val BINARY_SNIFF_BYTES = 4096
         const val BUILD_PAGE_SIZE = 30
         const val BUILD_RECORD_PAGES = 3
         val ISSUE_STATES = setOf("open", "closed")
@@ -320,4 +294,42 @@ class RepoRepository(
         val REVIEW_EVENTS = setOf("approve", "comment", "request_changes")
         val MERGE_STYLES = setOf("merge", "squash", "rebase", "fast_forward")
     }
+}
+
+internal const val DIRECTORY_FILE_REASON = "这是目录。"
+
+private const val MAX_PREVIEW_BYTES = 512L * 1024
+private const val MAX_PREVIEW_CHARS = 120_000
+private const val BINARY_SNIFF_BYTES = 4096
+
+internal fun decodeRepoFile(content: RepoContent): RepoFile {
+    val path = content.path
+    val size = content.lfsSize ?: content.size
+    when (content.type) {
+        "lfs" -> return RepoFile(path, size, null, unsupportedReason = "这是 LFS 文件，暂不支持预览。")
+        "tree" -> return RepoFile(path, size, null, unsupportedReason = DIRECTORY_FILE_REASON)
+        "empty" -> return RepoFile(path, size, text = "")
+    }
+    if (size > MAX_PREVIEW_BYTES) {
+        return RepoFile(path, size, null, unsupportedReason = "文件超过 ${MAX_PREVIEW_BYTES / 1024} KB，暂不支持预览。")
+    }
+    val encoded = content.content
+    if (encoded.isNullOrEmpty()) return RepoFile(path, size, text = "")
+    val bytes = try {
+        Base64.getDecoder().decode(encoded)
+    } catch (_: IllegalArgumentException) {
+        return RepoFile(path, size, null, unsupportedReason = "文件内容无法解码。")
+    }
+    if (bytes.take(BINARY_SNIFF_BYTES).any { it == 0.toByte() }) {
+        return RepoFile(path, size, null, unsupportedReason = "看起来是二进制文件，暂不支持预览。")
+    }
+    val text = bytes.decodeToString()
+    if (text.isEmpty()) return RepoFile(path, size, text = "")
+    val truncated = text.length > MAX_PREVIEW_CHARS
+    return RepoFile(
+        path = path,
+        size = size,
+        text = if (truncated) text.take(MAX_PREVIEW_CHARS) else text,
+        truncated = truncated,
+    )
 }

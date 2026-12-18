@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import dev.h1s97x.cnbpocket.core.net.CnbException
 import dev.h1s97x.cnbpocket.core.session.CnbSession
 import dev.h1s97x.cnbpocket.data.model.CnbUser
-import dev.h1s97x.cnbpocket.data.model.RankResult
 import dev.h1s97x.cnbpocket.data.model.RepoCard
 import dev.h1s97x.cnbpocket.data.repo.AuthRepository
 import dev.h1s97x.cnbpocket.data.repo.FeedRepository
@@ -17,8 +16,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-enum class HomeTab { MINE, RANK }
-
 enum class RepoScope(val label: String, val apiRole: String?) {
     OWNER("我拥有的", "Owner"),
     GUEST("我参与的", "Guest"),
@@ -26,16 +23,17 @@ enum class RepoScope(val label: String, val apiRole: String?) {
 }
 
 data class HomeUiState(
-    val tab: HomeTab = HomeTab.MINE,
-    val period: FeedRepository.RankPeriod = FeedRepository.RankPeriod.DAILY,
     val account: CnbUser? = null,
+    val accountLoading: Boolean = true,
+    val accountError: CnbException? = null,
     val scope: RepoScope = RepoScope.OWNER,
     val query: String = "",
     val repos: UiState<List<RepoCard>> = UiState.Loading,
     val hasMore: Boolean = false,
+    val refreshing: Boolean = false,
+    val refreshError: CnbException? = null,
     val loadingMore: Boolean = false,
     val loadMoreError: String? = null,
-    val ranks: UiState<RankResult> = UiState.Loading,
 )
 
 class HomeViewModel(
@@ -48,7 +46,6 @@ class HomeViewModel(
     val state = _state.asStateFlow()
     private val accountRequests = RequestExecutor(viewModelScope)
     private val repoRequests = RequestExecutor(viewModelScope)
-    private val rankRequests = RequestExecutor(viewModelScope)
     private var page = 1
 
     init {
@@ -56,26 +53,39 @@ class HomeViewModel(
         loadRepos()
     }
 
-    private fun loadAccount() {
+    fun loadAccount() {
+        _state.update { it.copy(accountLoading = true, accountError = null) }
         accountRequests.execute(
             block = { auth.currentUser().getOrThrow() },
-            onResult = { result -> _state.update { it.copy(account = result.getOrNull()) } },
+            onResult = { result ->
+                _state.update {
+                    it.copy(
+                        account = result.getOrNull() ?: it.account,
+                        accountLoading = false,
+                        accountError = result.exceptionOrNull()?.let { error ->
+                            error as? CnbException ?: CnbException.Network(error)
+                        },
+                    )
+                }
+            },
         )
-    }
-
-    fun selectTab(tab: HomeTab) {
-        _state.update { it.copy(tab = tab) }
-        if (tab == HomeTab.RANK && _state.value.ranks is UiState.Loading) loadRank()
-    }
-
-    fun selectPeriod(period: FeedRepository.RankPeriod) {
-        _state.update { it.copy(period = period) }
-        loadRank()
     }
 
     fun selectScope(scope: RepoScope) {
         if (scope == _state.value.scope) return
-        _state.update { it.copy(scope = scope, query = if (scope == RepoScope.STAR) "" else it.query) }
+        repoRequests.cancel()
+        _state.update {
+            it.copy(
+                scope = scope,
+                query = if (scope == RepoScope.STAR) "" else it.query,
+                repos = UiState.Loading,
+                hasMore = false,
+                refreshing = false,
+                refreshError = null,
+                loadingMore = false,
+                loadMoreError = null,
+            )
+        }
         loadRepos(reset = true)
     }
 
@@ -83,48 +93,62 @@ class HomeViewModel(
     fun onQueryChange(query: String) {
         if (_state.value.scope == RepoScope.STAR) return
         if (query == _state.value.query) return
-        _state.update { it.copy(query = query) }
-        loadRepos(debounce = true)
+        repoRequests.cancel()
+        _state.update {
+            it.copy(
+                query = query,
+                repos = UiState.Loading,
+                hasMore = false,
+                refreshing = false,
+                refreshError = null,
+                loadingMore = false,
+                loadMoreError = null,
+            )
+        }
+        loadRepos(debounce = true, reset = true)
     }
 
     fun refresh() {
         loadAccount()
         loadRepos()
-        if (_state.value.tab == HomeTab.RANK) loadRank()
     }
 
     fun loadMore() {
         val current = _state.value
-        if (current.loadingMore || !current.hasMore || current.repos !is UiState.Ready) return
+        if (current.refreshing || current.loadingMore || !current.hasMore || current.repos !is UiState.Ready) return
         val nextPage = page + 1
+        val existing = current.repos.value
         _state.update { it.copy(loadingMore = true, loadMoreError = null) }
         repoRequests.execute(
             block = { fetchRepos(nextPage, current.scope, current.query) },
             onResult = { result ->
+                if (result.isSuccess) page = nextPage
                 _state.update { state ->
-                    val existing = (state.repos as? UiState.Ready)?.value.orEmpty()
                     state.copy(
                         repos = result.fold(
-                            onSuccess = { UiState.Ready(existing + it) },
-                            onFailure = { UiState.Ready(existing) },
+                            onSuccess = { UiState.Ready((existing + it).distinctBy(RepoCard::path)) },
+                            onFailure = { current.repos },
                         ),
                         hasMore = if (result.isSuccess) result.getOrNull()?.size == PAGE_SIZE else state.hasMore,
                         loadingMore = false,
                         loadMoreError = result.exceptionOrNull()?.let(::errorMessage),
                     )
                 }
-                if (result.isSuccess) page = nextPage
             },
         )
     }
 
     private fun loadRepos(debounce: Boolean = false, reset: Boolean = false) {
         val current = _state.value
-        page = 1
+        val keepContent = !reset && current.repos is UiState.Ready
+        repoRequests.cancel()
+        if (!keepContent) page = 1
         _state.update {
             it.copy(
-                repos = if (reset || it.repos !is UiState.Ready) UiState.Loading else it.repos,
-                hasMore = false,
+                repos = if (keepContent) it.repos else UiState.Loading,
+                hasMore = keepContent && it.hasMore,
+                refreshing = keepContent,
+                refreshError = null,
                 loadingMore = false,
                 loadMoreError = null,
             )
@@ -135,10 +159,15 @@ class HomeViewModel(
                 fetchRepos(1, current.scope, current.query)
             },
             onResult = { result ->
+                if (result.isSuccess) page = 1
                 _state.update {
                     it.copy(
-                        repos = result.toUiState(),
-                        hasMore = result.getOrNull()?.size == PAGE_SIZE,
+                        repos = if (keepContent && result.isFailure) it.repos else result.toUiState(),
+                        hasMore = if (keepContent && result.isFailure) it.hasMore else result.getOrNull()?.size == PAGE_SIZE,
+                        refreshing = false,
+                        refreshError = if (keepContent) result.exceptionOrNull()?.let { error ->
+                            error as? CnbException ?: CnbException.Network(error)
+                        } else null,
                     )
                 }
             },
@@ -156,15 +185,6 @@ class HomeViewModel(
                 role = scope.apiRole ?: "Owner",
             )
         }
-
-    private fun loadRank() {
-        val period = _state.value.period
-        _state.update { it.copy(ranks = UiState.Loading) }
-        rankRequests.execute(
-            block = { feed.rank(session, period) },
-            onResult = { result -> _state.update { it.copy(ranks = result.toUiState()) } },
-        )
-    }
 
     private fun errorMessage(error: Throwable): String =
         (error as? CnbException)?.message ?: "加载失败，请稍后重试。"

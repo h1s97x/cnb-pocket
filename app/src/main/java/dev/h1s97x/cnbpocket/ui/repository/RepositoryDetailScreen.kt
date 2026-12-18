@@ -1,234 +1,115 @@
 package dev.h1s97x.cnbpocket.ui.repository
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.h1s97x.cnbpocket.core.session.CnbSession
-import dev.h1s97x.cnbpocket.data.repo.RepoRepository
-import dev.h1s97x.cnbpocket.ui.components.AsyncContent
-import dev.h1s97x.cnbpocket.ui.components.DetailCard
+import dev.h1s97x.cnbpocket.ui.UiState
+import dev.h1s97x.cnbpocket.ui.components.ErrorText
+import dev.h1s97x.cnbpocket.ui.components.InlineAsyncContent
 import dev.h1s97x.cnbpocket.ui.components.LabelFlow
-import dev.h1s97x.cnbpocket.ui.components.StatusChip
+import dev.h1s97x.cnbpocket.ui.components.ReadmeContent
+import dev.h1s97x.cnbpocket.ui.components.repositoryFileBaseUrl
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RepositoryDetailScreen(
+fun RepositoryOverviewContent(
     session: CnbSession,
     repoPath: String,
-    repositories: RepoRepository,
-    onBack: () -> Unit,
-    onOpenIssues: () -> Unit,
-    onOpenPulls: () -> Unit,
-    onOpenBuilds: () -> Unit,
-    onOpenReleases: () -> Unit,
-    onOpenCode: () -> Unit,
-    viewModel: RepositoryDetailViewModel = viewModel(factory = viewModelFactory {
-        initializer { RepositoryDetailViewModel(session, repoPath, repositories) }
-    }),
+    state: RepositoryUiState,
+    onRefreshRepository: () -> Unit,
+    onRefreshReadme: () -> Unit,
+    modifier: Modifier = Modifier,
+    onOpenRepoPath: ((path: String, isDirectory: Boolean) -> Unit)? = null,
 ) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    val browser = LocalUriHandler.current
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        repoPath.substringAfterLast('/'),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = viewModel::refresh) {
-                        Icon(Icons.Default.Refresh, contentDescription = "刷新")
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        AsyncContent(
-            state = state.repository,
-            modifier = Modifier.padding(padding),
-            onRetry = viewModel::refresh,
-        ) { repo ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                DetailCard {
-                    Text(
-                        repoPath,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        StatusChip(if (repo.isPrivate) "私有" else "公开")
-                        repo.language?.takeIf { it.isNotBlank() }?.let {
-                            Text(it, style = MaterialTheme.typography.labelLarge)
-                        }
-                        repo.license?.takeIf { it.isNotBlank() }?.let {
-                            Text(it, style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
-                    repo.description?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, style = MaterialTheme.typography.bodyLarge)
-                    }
-                    LabelFlow(
-                        labels = repo.topics?.split(',', ' ', '\n')
-                            ?.map { it.trim() }
-                            ?.filter { it.isNotBlank() }
-                            ?.distinct()
-                            ?.map { dev.h1s97x.cnbpocket.data.model.Label(name = it) }
-                            .orEmpty(),
-                    )
-                    Text(
-                        "更新 ${repo.lastUpdatedAt?.displayText() ?: repo.updatedAt?.take(10) ?: "—"}" +
-                            (repo.lastUpdateUsername?.let { " · @$it" } ?: ""),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+    Column(
+        modifier = modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(repoPath, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        InlineAsyncContent(state.repository, onRetry = onRefreshRepository) { repo ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    listOfNotNull(
+                        if (repo.isPrivate) "私有仓库" else "公开仓库",
+                        repo.language?.takeIf { it.isNotBlank() },
+                        repo.license?.takeIf { it.isNotBlank() },
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                repo.description?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodyLarge)
                 }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    StatItem("Star", repo.starCount.toString(), Modifier.weight(1f))
-                    StatItem("Fork", repo.forkCount.toString(), Modifier.weight(1f))
-                    StatItem("Issue", repo.openIssueCount.toString(), Modifier.weight(1f))
-                }
-
-                ActionCard(
-                    title = "代码与文件",
-                    subtitle = "浏览分支、目录、README 与文件内容",
-                    onClick = onOpenCode,
+                LabelFlow(
+                    labels = repo.topics?.split(',', ' ', '\n')
+                        ?.map { it.trim() }?.filter { it.isNotBlank() }?.distinct()
+                        ?.map { dev.h1s97x.cnbpocket.data.model.Label(name = it) }.orEmpty(),
                 )
-
-                ActionCard(
-                    title = "Issues",
-                    subtitle = "${repo.openIssueCount} 个未关闭",
-                    onClick = onOpenIssues,
+                Text(
+                    "Star ${repo.starCount} · Fork ${repo.forkCount} · 未关闭 Issue ${repo.openIssueCount}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                ActionCard(
-                    title = "Pull requests",
-                    subtitle = "${repo.openPullRequestCount} 个未合并",
-                    onClick = onOpenPulls,
+                Text(
+                    "更新 ${repo.lastUpdatedAt?.displayText() ?: repo.updatedAt?.take(10) ?: "—"}" +
+                        (repo.lastUpdateUsername?.let { " · @$it" } ?: ""),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                ActionCard(
-                    title = "构建与流水线",
-                    subtitle = "查看历史、状态和阶段日志",
-                    onClick = onOpenBuilds,
-                )
-
-                ActionCard(
-                    title = "Releases",
-                    subtitle = "浏览版本、说明与附件",
-                    onClick = onOpenReleases,
-                )
-
-                repo.webUrl?.let { url ->
-                    TextButton(
-                        onClick = { browser.openUri(url) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("在浏览器中打开", fontWeight = FontWeight.Bold)
-                    }
-                }
             }
         }
-    }
-}
-
-@Composable
-private fun StatItem(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Column(
-            modifier = Modifier.padding(vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-            Text(
-                label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        if (state.refreshingRepository) Text("正在刷新仓库信息…", style = MaterialTheme.typography.bodySmall)
+        state.repositoryRefreshError?.let {
+            Text("仓库信息刷新失败，保留上次内容。", style = MaterialTheme.typography.bodySmall)
+            ErrorText(it)
+            TextButton(onClick = onRefreshRepository) { Text("重试仓库信息") }
         }
-    }
-}
-
-@Composable
-private fun ActionCard(
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column {
+                Text("README", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("默认分支", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TextButton(onClick = onRefreshReadme, enabled = !state.refreshingReadme) {
+                Text(if (state.refreshingReadme) "正在刷新…" else "刷新 README")
+            }
+        }
+        state.readmeRefreshError?.let {
+            Text("README 刷新失败，保留上次内容。", style = MaterialTheme.typography.bodySmall)
+            ErrorText(it)
+            TextButton(onClick = onRefreshReadme) { Text("重试 README") }
+        }
+        InlineAsyncContent(state.readme, onRetry = onRefreshReadme) { readme ->
+            val file = readme.file
+            if (file == null) {
+                Text("默认分支的根目录没有 README，可进入代码与文件继续浏览。", style = MaterialTheme.typography.bodyMedium)
+            } else {
+                Text(file.path, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ReadmeContent(
+                    file,
+                    baseUrl = repositoryFileBaseUrl(session.host.webBase, repoPath, null, file.path),
+                    documentPath = file.path,
+                    onOpenRepoPath = onOpenRepoPath,
+                    showToc = true,
+                )
+            }
         }
     }
 }

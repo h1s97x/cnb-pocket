@@ -50,8 +50,12 @@ class FeedRepository(
         }
     }
 
-    suspend fun rankLanguages(session: CnbSession): RankLanguageList =
-        cnbCall { clients.api(session).rankLanguages() }
+    suspend fun rankLanguages(
+        session: CnbSession,
+        period: RankPeriod = RankPeriod.DAILY,
+    ): RankLanguageList = cnbCall {
+        clients.api(session).rankLanguages(rankType = period.name.lowercase())
+    }
 
     enum class RankPeriod { DAILY, WEEKLY }
 }

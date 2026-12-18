@@ -45,6 +45,24 @@ data class RepoFile(
     val unsupportedReason: String? = null,
 )
 
+data class RepoReadme(
+    val directory: RepoContent,
+    val file: RepoFile?,
+)
+
+fun RepoContent.readmeEntry(): TreeEntry? = entries
+    .filter { !it.isDirectory && it.name.substringBefore('.').equals("README", ignoreCase = true) }
+    .sortedWith(compareBy<TreeEntry> {
+        when (it.name.lowercase()) {
+            "readme.md" -> 0
+            "readme.markdown" -> 1
+            "readme" -> 2
+            "readme.txt" -> 3
+            else -> 4
+        }
+    }.thenBy { it.name.lowercase() })
+    .firstOrNull()
+
 @Serializable
 data class PostIssueForm(
     @SerialName("title") val title: String,
