@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
@@ -29,6 +28,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -41,6 +44,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.h1s97x.cnbpocket.core.session.CnbSession
+import dev.h1s97x.cnbpocket.data.model.DownloadStatus
 import dev.h1s97x.cnbpocket.data.model.DownloadTask
 import dev.h1s97x.cnbpocket.data.model.Release
 import dev.h1s97x.cnbpocket.data.model.ReleaseAsset
@@ -50,11 +54,13 @@ import dev.h1s97x.cnbpocket.ui.components.AsyncContent
 import dev.h1s97x.cnbpocket.ui.components.DetailCard
 import dev.h1s97x.cnbpocket.ui.components.EmptyBox
 import dev.h1s97x.cnbpocket.ui.components.LoadMoreRow
+import dev.h1s97x.cnbpocket.ui.components.MarkdownContent
 import dev.h1s97x.cnbpocket.ui.components.SectionHeading
 import dev.h1s97x.cnbpocket.ui.components.StatusChip
 import dev.h1s97x.cnbpocket.ui.components.TopBarTitle
 import dev.h1s97x.cnbpocket.ui.download.DownloadActions
 import dev.h1s97x.cnbpocket.ui.download.DownloadProgress
+import dev.h1s97x.cnbpocket.ui.download.DownloadRemovalDialog
 import dev.h1s97x.cnbpocket.ui.download.openDownload
 import dev.h1s97x.cnbpocket.ui.download.rememberExporter
 import dev.h1s97x.cnbpocket.ui.theme.CnbMono
@@ -90,33 +96,55 @@ fun ReleaseListScreen(
             )
         },
     ) { padding ->
-        AsyncContent(
-            state = state.releases,
-            modifier = Modifier.padding(padding),
-            onRetry = viewModel::refresh,
-        ) { releases ->
-            if (releases.isEmpty()) {
-                EmptyBox("这个仓库还没有 Release。")
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(releases, key = { it.id }) { release ->
-                        ReleaseCard(release = release, onClick = { onOpenRelease(release.id) })
-                    }
-                    item {
-                        LoadMoreRow(
-                            loading = state.loadingMore,
-                            hasMore = state.hasMore,
-                            error = state.loadMoreError,
-                            onLoadMore = viewModel::loadMore,
-                        )
+        Column(modifier = Modifier.padding(padding)) {
+            state.refreshError?.let { error ->
+                RefreshErrorNotice(error = error, onRetry = viewModel::refresh)
+            }
+            AsyncContent(
+                state = state.releases,
+                modifier = Modifier.weight(1f),
+                onRetry = viewModel::refresh,
+            ) { releases ->
+                if (releases.isEmpty()) {
+                    EmptyBox("这个仓库还没有 Release。")
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(releases, key = { it.id }) { release ->
+                            ReleaseCard(release = release, onClick = { onOpenRelease(release.id) })
+                        }
+                        item {
+                            LoadMoreRow(
+                                loading = state.loadingMore,
+                                hasMore = state.hasMore,
+                                error = state.loadMoreError,
+                                onLoadMore = viewModel::loadMore,
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RefreshErrorNotice(error: String, onRetry: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            "刷新失败，保留上次内容：$error",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onRetry) { Text("重试") }
     }
 }
 
@@ -189,6 +217,10 @@ fun ReleaseDetailScreen(
     val context = LocalContext.current
     val browser = LocalUriHandler.current
     val export = rememberExporter()
+    var pendingRemoval by remember(session, username) { mutableStateOf<List<DownloadTask>?>(null) }
+    pendingRemoval?.let { selected ->
+        DownloadRemovalDialog(session, downloads, selected, onDismiss = { pendingRemoval = null })
+    }
 
     Scaffold(
         topBar = {
@@ -207,87 +239,90 @@ fun ReleaseDetailScreen(
             )
         },
     ) { padding ->
-        AsyncContent(
-            state = state.release,
-            modifier = Modifier.padding(padding),
-            onRetry = viewModel::refresh,
-        ) { release ->
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                item {
-                    DetailCard {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (release.isLatest) StatusChip("Latest")
-                            if (release.prerelease) StatusChip("Pre-release")
-                            if (release.draft) StatusChip("Draft")
-                        }
-                        Text(
-                            release.displayName,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                        Text(
-                            release.tagName,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontFamily = CnbMono,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Text(
-                            listOfNotNull(
-                                release.author?.displayName?.takeIf { it.isNotBlank() },
-                                release.publishedAt?.replace('T', ' ')?.take(16),
-                            ).joinToString(" · ").ifBlank { "发布时间未知" },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        release.body?.takeIf { it.isNotBlank() }?.let {
-                            SelectionContainer {
-                                Text(it, style = MaterialTheme.typography.bodyLarge)
-                            }
-                        }
-                    }
-                }
-
-                item { SectionHeading("附件 · ${release.assets.size}") }
-                if (username.isNullOrBlank()) {
+        Column(modifier = Modifier.padding(padding)) {
+            state.refreshError?.let { error ->
+                RefreshErrorNotice(error = error, onRetry = viewModel::refresh)
+            }
+            AsyncContent(
+                state = state.release,
+                modifier = Modifier.weight(1f),
+                onRetry = viewModel::refresh,
+            ) { release ->
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
                     item {
-                        Text(
-                            "无法确认当前账号，下载已停用。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
+                        DetailCard {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (release.isLatest) StatusChip("Latest")
+                                if (release.prerelease) StatusChip("Pre-release")
+                                if (release.draft) StatusChip("Draft")
+                            }
+                            Text(
+                                release.displayName,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                            Text(
+                                release.tagName,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontFamily = CnbMono,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                listOfNotNull(
+                                    release.author?.displayName?.takeIf { it.isNotBlank() },
+                                    release.publishedAt?.replace('T', ' ')?.take(16),
+                                ).joinToString(" · ").ifBlank { "发布时间未知" },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            release.body?.takeIf { it.isNotBlank() }?.let {
+                                MarkdownContent(markdown = it)
+                            }
+                        }
+                    }
+
+                    item { SectionHeading("附件 · ${release.assets.size}") }
+                    if (username.isNullOrBlank()) {
+                        item {
+                            Text(
+                                "无法确认当前账号，下载已停用。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                    if (release.assets.isEmpty()) {
+                        item { EmptyBox("这个 Release 没有附件。") }
+                    }
+                    items(release.assets, key = { it.id.ifBlank { it.name } }) { asset ->
+                        val task = tasks.firstOrNull {
+                            it.hostId == session.host.id &&
+                                it.username == username &&
+                                it.repoPath == repoPath &&
+                                it.releaseId == releaseId &&
+                                it.assetId == asset.id.ifBlank { asset.name }
+                        }
+                        ReleaseAssetCard(
+                            asset = asset,
+                            task = task,
+                            canDownload = !username.isNullOrBlank(),
+                            onDownload = { username?.let { downloads.start(session, it, repoPath, releaseId, asset) } },
+                            onCancel = { task?.let { downloads.cancel(it.id) } },
+                            onRetry = { task?.let { downloads.retry(session, it.id) } },
+                            onOpen = {
+                                task?.let { current ->
+                                    downloads.uriFor(current)?.let { openDownload(context, it, asset.mimeType) }
+                                }
+                            },
+                            onExport = { task?.let(export) },
+                            onRemove = { task?.let { pendingRemoval = listOf(it) } },
+                            onOpenBrowser = { asset.browserUrl?.let(browser::openUri) },
                         )
                     }
-                }
-                if (release.assets.isEmpty()) {
-                    item { EmptyBox("这个 Release 没有附件。") }
-                }
-                items(release.assets, key = { it.id.ifBlank { it.name } }) { asset ->
-                    val task = tasks.firstOrNull {
-                        it.hostId == session.host.id &&
-                            it.username == username &&
-                            it.repoPath == repoPath &&
-                            it.releaseId == releaseId &&
-                            it.assetId == asset.id.ifBlank { asset.name }
-                    }
-                    ReleaseAssetCard(
-                        asset = asset,
-                        task = task,
-                        canDownload = !username.isNullOrBlank(),
-                        onDownload = { username?.let { downloads.start(session, it, repoPath, releaseId, asset) } },
-                        onCancel = { task?.let { downloads.cancel(it.id) } },
-                        onRetry = { task?.let { downloads.retry(session, it.id) } },
-                        onOpen = {
-                            task?.let { current ->
-                                downloads.uriFor(current)?.let { openDownload(context, it, asset.mimeType) }
-                            }
-                        },
-                        onExport = { task?.let(export) },
-                        onRemove = { task?.let { downloads.remove(it.id) } },
-                        onOpenBrowser = { asset.browserUrl?.let(browser::openUri) },
-                    )
                 }
             }
         }
@@ -319,6 +354,13 @@ private fun ReleaseAssetCard(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (asset.size <= 0 && task?.status != DownloadStatus.Completed) {
+            Text(
+                "大小未知：下载前无法检查剩余空间与容量上限，下载过程中超过上限会停止。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         if (!asset.hashValue.isNullOrBlank()) {
             Text(
                 "${asset.hashAlgo ?: "hash"}: ${asset.hashValue}",

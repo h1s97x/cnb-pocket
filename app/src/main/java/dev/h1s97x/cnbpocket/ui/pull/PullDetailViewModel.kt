@@ -21,7 +21,6 @@ import dev.h1s97x.cnbpocket.data.repo.RepoRepository
 import dev.h1s97x.cnbpocket.ui.RequestExecutor
 import dev.h1s97x.cnbpocket.ui.UiState
 import dev.h1s97x.cnbpocket.ui.requestResult
-import dev.h1s97x.cnbpocket.ui.toUiState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,6 +55,7 @@ data class PullDetailUiState(
     val commentsHasMore: Boolean = false,
     val loadingMoreComments: Boolean = false,
     val loadMoreError: String? = null,
+    val refreshError: String? = null,
     val reviews: UiState<List<PullReview>> = UiState.Loading,
     val commits: UiState<List<PullCommit>> = UiState.Loading,
     val files: UiState<List<PullFile>> = UiState.Loading,
@@ -122,32 +122,34 @@ class PullDetailViewModel(
 
     fun refresh() {
         commentPage = 1
+        val current = _state.value
+        val keepPull = current.pull is UiState.Ready
+        val keepComments = current.comments is UiState.Ready
+        val keepReviews = current.reviews is UiState.Ready
+        val keepCommits = current.commits is UiState.Ready
+        val keepFiles = current.files is UiState.Ready
+        val keepStatuses = current.statuses is UiState.Ready
         _state.update {
             it.copy(
-                pull = UiState.Loading,
-                comments = UiState.Loading,
-                commentsHasMore = false,
+                pull = if (keepPull) it.pull else UiState.Loading,
+                comments = if (keepComments) it.comments else UiState.Loading,
+                commentsHasMore = if (keepComments) it.commentsHasMore else false,
                 loadingMoreComments = false,
                 loadMoreError = null,
-                reviews = UiState.Loading,
-                commits = UiState.Loading,
-                files = UiState.Loading,
-                statuses = UiState.Loading,
-                expandedFile = null,
+                refreshError = null,
+                reviews = if (keepReviews) it.reviews else UiState.Loading,
+                commits = if (keepCommits) it.commits else UiState.Loading,
+                files = if (keepFiles) it.files else UiState.Loading,
+                statuses = if (keepStatuses) it.statuses else UiState.Loading,
+                expandedFile = if (keepFiles) it.expandedFile else null,
             )
         }
-        pullRequests.execute(
-            block = { repositories.pull(session, repoPath, number) },
-            onResult = { result ->
-                _state.update { it.copy(pull = result.toUiState()) }
-                result.getOrNull()?.let(::applyViewed)
-            },
-        )
-        loadComments()
-        loadReviews()
-        loadCommits()
-        loadFiles()
-        loadStatuses()
+        loadPull(keepPull)
+        loadComments(keepComments)
+        loadReviews(keepReviews)
+        loadCommits(keepCommits)
+        loadFiles(keepFiles)
+        loadStatuses(keepStatuses)
     }
 
     fun selectTab(tab: PullTab) {
@@ -155,6 +157,7 @@ class PullDetailViewModel(
     }
 
     fun retryCurrentTab() {
+        _state.update { it.copy(refreshError = null) }
         when (_state.value.tab) {
             PullTab.OVERVIEW -> loadReviews()
             PullTab.DISCUSSION -> retryComments()
@@ -193,7 +196,7 @@ class PullDetailViewModel(
                     val existing = (state.comments as? UiState.Ready)?.value.orEmpty()
                     state.copy(
                         comments = result.fold(
-                            onSuccess = { UiState.Ready(existing + it) },
+                            onSuccess = { UiState.Ready((existing + it).distinctBy { comment -> comment.id }) },
                             onFailure = { UiState.Ready(existing) },
                         ),
                         commentsHasMore = if (result.isSuccess) {
@@ -330,45 +333,141 @@ class PullDetailViewModel(
         merge(style)
     }
 
-    private fun loadComments() {
+    private fun loadPull(keepExisting: Boolean = false) {
+        pullRequests.execute(
+            block = { repositories.pull(session, repoPath, number) },
+            onResult = { result ->
+                _state.update { state ->
+                    result.fold(
+                        onSuccess = { pull -> state.copy(pull = UiState.Ready(pull)) },
+                        onFailure = { error ->
+                            if (keepExisting && state.pull is UiState.Ready) {
+                                state.copy(refreshError = state.refreshError ?: message(error))
+                            } else {
+                                state.copy(pull = UiState.Failed(error as? CnbException ?: CnbException.Network(error)))
+                            }
+                        },
+                    )
+                }
+                result.getOrNull()?.let(::applyViewed)
+            },
+        )
+    }
+
+    private fun loadComments(keepExisting: Boolean = false) {
         commentRequests.execute(
             block = { repositories.pullComments(session, repoPath, number, 1, PAGE_SIZE) },
             onResult = { result ->
-                _state.update {
-                    it.copy(
-                        comments = result.toUiState(),
-                        commentsHasMore = result.getOrNull()?.size == PAGE_SIZE,
+                _state.update { state ->
+                    result.fold(
+                        onSuccess = { comments ->
+                            state.copy(
+                                comments = UiState.Ready(comments.distinctBy { it.id }),
+                                commentsHasMore = comments.size == PAGE_SIZE,
+                            )
+                        },
+                        onFailure = { error ->
+                            if (keepExisting && state.comments is UiState.Ready) {
+                                state.copy(refreshError = state.refreshError ?: message(error))
+                            } else {
+                                state.copy(
+                                    comments = UiState.Failed(error as? CnbException ?: CnbException.Network(error)),
+                                    commentsHasMore = false,
+                                )
+                            }
+                        },
                     )
                 }
             },
         )
     }
 
-    private fun loadReviews() {
+    private fun loadReviews(keepExisting: Boolean = false) {
         reviewRequests.execute(
             block = { repositories.pullReviews(session, repoPath, number) },
-            onResult = { result -> _state.update { it.copy(reviews = result.toUiState()) } },
+            onResult = { result ->
+                _state.update { state ->
+                    result.fold(
+                        onSuccess = { reviews ->
+                            val deduped = reviews.distinctBy { review ->
+                                review.id.ifBlank { review.createdAt.orEmpty() }
+                            }
+                            state.copy(reviews = UiState.Ready(deduped))
+                        },
+                        onFailure = { error ->
+                            if (keepExisting && state.reviews is UiState.Ready) {
+                                state.copy(refreshError = state.refreshError ?: message(error))
+                            } else {
+                                state.copy(reviews = UiState.Failed(error as? CnbException ?: CnbException.Network(error)))
+                            }
+                        },
+                    )
+                }
+            },
         )
     }
 
-    private fun loadCommits() {
+    private fun loadCommits(keepExisting: Boolean = false) {
         commitRequests.execute(
             block = { repositories.pullCommits(session, repoPath, number) },
-            onResult = { result -> _state.update { it.copy(commits = result.toUiState()) } },
+            onResult = { result ->
+                _state.update { state ->
+                    result.fold(
+                        onSuccess = { commits ->
+                            state.copy(commits = UiState.Ready(commits.distinctBy { it.sha }))
+                        },
+                        onFailure = { error ->
+                            if (keepExisting && state.commits is UiState.Ready) {
+                                state.copy(refreshError = state.refreshError ?: message(error))
+                            } else {
+                                state.copy(commits = UiState.Failed(error as? CnbException ?: CnbException.Network(error)))
+                            }
+                        },
+                    )
+                }
+            },
         )
     }
 
-    private fun loadFiles() {
+    private fun loadFiles(keepExisting: Boolean = false) {
         fileRequests.execute(
             block = { repositories.pullFiles(session, repoPath, number) },
-            onResult = { result -> _state.update { it.copy(files = result.toUiState()) } },
+            onResult = { result ->
+                _state.update { state ->
+                    result.fold(
+                        onSuccess = { files ->
+                            state.copy(files = UiState.Ready(files.distinctBy { it.filename }))
+                        },
+                        onFailure = { error ->
+                            if (keepExisting && state.files is UiState.Ready) {
+                                state.copy(refreshError = state.refreshError ?: message(error))
+                            } else {
+                                state.copy(files = UiState.Failed(error as? CnbException ?: CnbException.Network(error)))
+                            }
+                        },
+                    )
+                }
+            },
         )
     }
 
-    private fun loadStatuses() {
+    private fun loadStatuses(keepExisting: Boolean = false) {
         statusRequests.execute(
             block = { repositories.pullCommitStatuses(session, repoPath, number) },
-            onResult = { result -> _state.update { it.copy(statuses = result.toUiState()) } },
+            onResult = { result ->
+                _state.update { state ->
+                    result.fold(
+                        onSuccess = { statuses -> state.copy(statuses = UiState.Ready(statuses)) },
+                        onFailure = { error ->
+                            if (keepExisting && state.statuses is UiState.Ready) {
+                                state.copy(refreshError = state.refreshError ?: message(error))
+                            } else {
+                                state.copy(statuses = UiState.Failed(error as? CnbException ?: CnbException.Network(error)))
+                            }
+                        },
+                    )
+                }
+            },
         )
     }
 

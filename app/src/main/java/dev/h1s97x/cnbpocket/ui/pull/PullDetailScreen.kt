@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,6 +79,7 @@ import dev.h1s97x.cnbpocket.ui.components.TopBarTitle
 import dev.h1s97x.cnbpocket.ui.components.UncertainBanner
 import dev.h1s97x.cnbpocket.ui.components.resolveMarkdownLink
 import dev.h1s97x.cnbpocket.ui.theme.CnbMono
+import kotlinx.coroutines.launch
 
 private const val INITIAL_HUNKS = 3
 private const val HUNK_STEP = 5
@@ -132,6 +136,21 @@ fun PullDetailScreen(
                             onClick = { viewModel.selectTab(tab) },
                             text = { Text(tab.label) },
                         )
+                    }
+                }
+                state.refreshError?.let { error ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            "刷新失败，保留上次内容：$error",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = viewModel::refresh) { Text("重试") }
                     }
                 }
                 when (state.tab) {
@@ -438,36 +457,103 @@ private fun CommitCard(commit: PullCommit) {
 
 @Composable
 private fun FilesTab(state: PullDetailUiState, viewModel: PullDetailViewModel) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        item {
-            InlineAsyncContent(state = state.files, onRetry = viewModel::retryCurrentTab) { files ->
-                if (files.isEmpty()) {
-                    EmptyBox("没有文件变更。")
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var showIndex by remember { mutableStateOf(false) }
+    InlineAsyncContent(state = state.files, onRetry = viewModel::retryCurrentTab) { files ->
+        if (files.isEmpty()) {
+            EmptyBox("没有文件变更。")
+        } else {
+            if (showIndex) {
+                FileIndexDialog(
+                    files = files,
+                    viewed = state.viewed,
+                    onDismiss = { showIndex = false },
+                    onPick = { name ->
+                        showIndex = false
+                        val position = files.indexOfFirst { it.filename == name }
+                        if (position >= 0) {
+                            scope.launch { listState.animateScrollToItem(position + 1) }
+                        }
+                    },
+                )
+            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item(key = "files-header") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
                         Text(
                             "已阅 ${files.count { it.filename in state.viewed }} / ${files.size}",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
                         )
-                        files.forEach { file ->
-                            FileRow(
-                                file = file,
-                                expanded = state.expandedFile == file.filename,
-                                viewed = file.filename in state.viewed,
-                                onToggle = { viewModel.toggleFile(file.filename) },
-                                onViewed = { viewModel.setViewed(file.filename, it) },
-                            )
-                        }
+                        TextButton(onClick = { showIndex = true }) { Text("文件索引") }
                     }
+                }
+                items(files, key = { it.filename }) { file ->
+                    FileRow(
+                        file = file,
+                        expanded = state.expandedFile == file.filename,
+                        viewed = file.filename in state.viewed,
+                        onToggle = { viewModel.toggleFile(file.filename) },
+                        onViewed = { viewModel.setViewed(file.filename, it) },
+                    )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun FileIndexDialog(
+    files: List<PullFile>,
+    viewed: Set<String>,
+    onDismiss: () -> Unit,
+    onPick: (String) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("文件索引 · ${files.size}") },
+        text = {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                items(files, key = { it.filename }) { file ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button) { onPick(file.filename) }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            file.filename,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontFamily = CnbMono,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (file.filename in viewed) StatusChip("已阅")
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("关闭") }
+        },
+    )
 }
 
 @Composable

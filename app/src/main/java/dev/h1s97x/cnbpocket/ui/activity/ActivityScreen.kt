@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -64,7 +64,6 @@ fun ActivityScreen(
     session: CnbSession,
     activity: ActivityRepository,
     username: String? = null,
-    onBack: () -> Unit,
     onOpenRepo: (String) -> Unit,
     onOpenWork: (String, WorkType, String) -> Unit,
     onOpenWatch: () -> Unit = {},
@@ -78,12 +77,27 @@ fun ActivityScreen(
     val allEntries = (state.entries as? UiState.Ready)?.value.orEmpty()
     val unreadCount = allEntries.count { !it.read }
     val visibleEntries = if (state.unreadOnly) allEntries.filter { !it.read } else allEntries
+    val scanningLabel = when {
+        state.scanning && state.scanTotal > 0 ->
+            "已显示部分动态，正在扫描 ${state.scanDone}/${state.scanTotal}…"
+
+        state.scanning -> "已显示部分动态，正在继续扫描…"
+        state.entries is UiState.Loading && state.scanTotal > 0 ->
+            "正在扫描仓库动态 ${state.scanDone}/${state.scanTotal}…"
+
+        else -> null
+    }
 
     LaunchedEffect(refresh) {
         if (refresh) {
             viewModel.refresh()
             onRefreshConsumed()
         }
+    }
+
+    DisposableEffect(viewModel) {
+        viewModel.ensureLoaded()
+        onDispose { viewModel.onScreenLeft() }
     }
 
     Scaffold(
@@ -95,11 +109,6 @@ fun ActivityScreen(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
                     )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
                 },
                 actions = {
                     TextButton(
@@ -161,6 +170,66 @@ fun ActivityScreen(
                 }
             }
 
+            state.refreshError?.let { error ->
+                ActivityNotice(
+                    text = "刷新失败，保留上次内容：$error",
+                    isError = true,
+                    actionLabel = "重试",
+                    onAction = viewModel::refresh,
+                )
+            }
+            if (state.candidateIncomplete) {
+                val detail = when {
+                    state.candidateOwnFailed && state.candidateStarredFailed ->
+                        "自有和星标仓库都没读到"
+
+                    state.candidateOwnFailed -> "自有仓库没读到"
+                    state.candidateStarredFailed -> "星标仓库没读到"
+                    else -> "仓库数量太多，只取了前 ${state.candidateCount} 个"
+                }
+                ActivityNotice(
+                    text = "候选仓库列表未完整加载（$detail），动态可能缺少部分仓库。",
+                    isError = false,
+                    actionLabel = if (state.candidateTruncated && !state.candidateOwnFailed && !state.candidateStarredFailed) {
+                        "调整关注范围"
+                    } else {
+                        "重试"
+                    },
+                    onAction = if (state.candidateTruncated && !state.candidateOwnFailed && !state.candidateStarredFailed) {
+                        onOpenWatch
+                    } else {
+                        viewModel::refresh
+                    },
+                )
+            }
+            if (state.watchedTruncated) {
+                ActivityNotice(
+                    text = "关注的仓库超过单次扫描上限，只扫描了前 ${state.scannedRepoCount} 个。",
+                    isError = false,
+                    actionLabel = "调整关注范围",
+                    onAction = onOpenWatch,
+                )
+            }
+            if (scanningLabel != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp).semantics { contentDescription = "加载中" },
+                        strokeWidth = 2.dp,
+                    )
+                    Text(
+                        scanningLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
             AsyncContent(
                 state = state.entries,
                 onRetry = viewModel::refresh,
@@ -209,6 +278,44 @@ fun ActivityScreen(
 }
 
 private val RANGE_OPTIONS = listOf(1, 6, 24)
+
+@Composable
+private fun ActivityNotice(
+    text: String,
+    isError: Boolean,
+    actionLabel: String,
+    onAction: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = if (isError) {
+            MaterialTheme.colorScheme.errorContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (isError) {
+                    MaterialTheme.colorScheme.onErrorContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onAction) { Text(actionLabel) }
+        }
+    }
+}
 
 @Composable
 private fun EarlierRow(state: ActivityUiState, onLoadEarlier: () -> Unit) {

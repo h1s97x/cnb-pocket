@@ -2,6 +2,7 @@ package dev.h1s97x.cnbpocket.ui.work
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,20 +13,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,36 +33,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
-import dev.h1s97x.cnbpocket.core.session.CnbSession
 import dev.h1s97x.cnbpocket.data.model.Issue
 import dev.h1s97x.cnbpocket.data.model.PullRequest
-import dev.h1s97x.cnbpocket.data.repo.RepoRepository
 import dev.h1s97x.cnbpocket.ui.components.AsyncContent
 import dev.h1s97x.cnbpocket.ui.components.EmptyBox
 import dev.h1s97x.cnbpocket.ui.components.LabelFlow
 import dev.h1s97x.cnbpocket.ui.components.LoadMoreRow
 import dev.h1s97x.cnbpocket.ui.components.StatusChip
-import dev.h1s97x.cnbpocket.ui.components.TopBarTitle
 import dev.h1s97x.cnbpocket.ui.theme.CnbMono
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WorkListScreen(
-    session: CnbSession,
-    repoPath: String,
+fun WorkListContent(
     type: WorkType,
-    repositories: RepoRepository,
-    onBack: () -> Unit,
+    viewModel: WorkListViewModel,
     onOpenDetail: (String) -> Unit,
+    modifier: Modifier = Modifier,
     onCreateIssue: (() -> Unit)? = null,
     refresh: Boolean = false,
     onRefreshConsumed: () -> Unit = {},
-    viewModel: WorkListViewModel = viewModel(factory = viewModelFactory {
-        initializer { WorkListViewModel(session, repoPath, type, repositories) }
-    }),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val filters = if (type == WorkType.ISSUE) {
@@ -81,26 +66,8 @@ fun WorkListScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { TopBarTitle(type.label, repoPath) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                },
-            )
-        },
-        floatingActionButton = {
-            if (type == WorkType.ISSUE && onCreateIssue != null) {
-                FloatingActionButton(onClick = onCreateIssue) {
-                    Icon(Icons.Default.Add, contentDescription = "新建 Issue")
-                }
-            }
-        },
-    ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
+    Box(modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
             SingleChoiceSegmentedButtonRow(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
             ) {
@@ -115,6 +82,22 @@ fun WorkListScreen(
                 }
             }
 
+            if (state.refreshError != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        "刷新失败，保留上次内容：${state.refreshError}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = viewModel::refresh) { Text("重试") }
+                }
+            }
+
             AsyncContent(
                 state = state.entries,
                 modifier = Modifier.weight(1f),
@@ -125,10 +108,14 @@ fun WorkListScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            bottom = if (type == WorkType.ISSUE && onCreateIssue != null) 88.dp else 16.dp,
+                        ),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        items(entries, key = { "${it.number}:${it.title}" }) { entry ->
+                        items(entries, key = { it.number }) { entry ->
                             WorkListItem(
                                 entry = entry,
                                 onClick = { onOpenDetail(entry.number) },
@@ -146,6 +133,14 @@ fun WorkListScreen(
                 }
             }
         }
+        if (type == WorkType.ISSUE && onCreateIssue != null) {
+            FloatingActionButton(
+                onClick = onCreateIssue,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "新建 Issue")
+            }
+        }
     }
 }
 
@@ -155,7 +150,7 @@ private fun WorkListItem(
     onClick: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick),
     ) {
@@ -183,7 +178,7 @@ private fun IssueRow(issue: Issue) {
     Text(
         issue.title,
         style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.ExtraBold,
+        fontWeight = FontWeight.SemiBold,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
     )
@@ -211,7 +206,7 @@ private fun PullRow(pull: PullRequest) {
     Text(
         pull.title,
         style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.ExtraBold,
+        fontWeight = FontWeight.SemiBold,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
     )

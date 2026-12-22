@@ -3,6 +3,7 @@ package dev.h1s97x.cnbpocket.data.repo
 import android.net.Uri
 import dev.h1s97x.cnbpocket.core.net.CnbException
 import dev.h1s97x.cnbpocket.core.session.CnbSession
+import dev.h1s97x.cnbpocket.core.session.SessionManager
 import dev.h1s97x.cnbpocket.core.store.DownloadRecordStore
 import dev.h1s97x.cnbpocket.data.model.DownloadStatus
 import dev.h1s97x.cnbpocket.data.model.DownloadTask
@@ -26,6 +27,7 @@ import kotlinx.coroutines.launch
 class DownloadManager(
     private val downloader: ReleaseAssetDownloader,
     private val records: DownloadRecordStore,
+    private val sessions: SessionManager,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val jobs = ConcurrentHashMap<String, Job>()
@@ -43,6 +45,7 @@ class DownloadManager(
         releaseId: String,
         asset: ReleaseAsset,
     ) {
+        if (username.isBlank() || sessions.snapshot(session)?.tokens?.username != username) return
         val id = taskId(session.host.id, username, repoPath, asset)
         if (jobs[id]?.isActive == true) return
         val directory = downloader.directory(session.host.id, username, repoPath)
@@ -82,28 +85,28 @@ class DownloadManager(
     }
 
     fun retry(session: CnbSession, id: String) {
+        val username = sessions.snapshot(session)?.tokens?.username?.takeIf { it.isNotBlank() } ?: return
         val task = _tasks.value.firstOrNull { it.id == id } ?: return
-        if (task.hostId != session.host.id) return
-        start(session, task.username, task.repoPath, task.releaseId, task.asset)
+        if (task.hostId != session.host.id || task.username != username ||
+            (task.status != DownloadStatus.Failed && task.status != DownloadStatus.Cancelled)
+        ) return
+        start(session, username, task.repoPath, task.releaseId, task.asset)
     }
 
-    /** 删除记录并删掉文件；正在下载的任务先取消。 */
-    fun remove(id: String) {
-        cancel(id)
-        _tasks.value.firstOrNull { it.id == id }?.filePath?.let { File(it).delete() }
-        _tasks.update { tasks -> tasks.filterNot { it.id == id } }
-        records.save(_tasks.value)
-    }
-
-    fun clearFinished(hostId: String, username: String) {
+    fun remove(session: CnbSession, selected: List<DownloadTask>): Int {
+        val username = sessions.snapshot(session)?.tokens?.username?.takeIf { it.isNotBlank() } ?: return 0
+        // 确认后任务若被重新下载，不删除新任务或仍在运行的文件。
         val finished = _tasks.value.filter {
-            it.hostId == hostId && it.username == username && it.status != DownloadStatus.Running
+            it in selected && it.hostId == session.host.id && it.username == username &&
+                it.status != DownloadStatus.Running
         }
-        if (finished.isEmpty()) return
-        finished.forEach { task -> task.filePath?.let { File(it).delete() } }
-        val removed = finished.map { it.id }.toSet()
-        _tasks.update { tasks -> tasks.filterNot { it.id in removed } }
+        val removed = finished.filter { task ->
+            task.filePath?.let { path -> File(path).let { !it.exists() || it.delete() } } != false
+        }
+        if (removed.isEmpty()) return 0
+        _tasks.update { tasks -> tasks.filterNot { it in removed } }
         records.save(_tasks.value)
+        return removed.size
     }
 
     fun usedBytes(hostId: String, username: String): Long =
@@ -116,10 +119,19 @@ class DownloadManager(
         try {
             var lastEmit = 0L
             val result = downloader.download(session, directory, task.asset) { downloaded, total ->
+                // 大小未知或接口少报大小的附件：进度超过当前可用容量上限就中止，临时文件由下载器清理。
+                val effective = maxOf(downloaded, total)
+                if (effective > remainingCapacity(task)) {
+                    throw CnbException.InvalidInput(limitMessage())
+                }
                 val now = System.currentTimeMillis()
                 if (now - lastEmit < PROGRESS_INTERVAL_MS) return@download
                 lastEmit = now
                 update(task.id) { it.copy(downloaded = downloaded, total = total) }
+            }
+            if (result.bytes > remainingCapacity(task)) {
+                result.file.delete()
+                throw CnbException.InvalidInput(limitMessage())
             }
             update(task.id) {
                 it.copy(
@@ -143,7 +155,18 @@ class DownloadManager(
         }
     }
 
-    /** 空间上限与磁盘余量都只拦已知大小的附件；大小未知时由下载过程自己报错。 */
+    /** 其他任务已占用的字节之外，当前任务还能写多少；大小未知时由下载过程实时检查。 */
+    private fun remainingCapacity(task: DownloadTask): Long {
+        val others = _tasks.value.filter {
+            it.hostId == task.hostId && it.username == task.username && it.id != task.id
+        }.sumOf { it.bytes }
+        return (CAP_BYTES - others).coerceAtLeast(0L)
+    }
+
+    private fun limitMessage(): String =
+        "文件超过下载容量上限 ${CAP_BYTES / MEGABYTE} MB，已停止并清理。请先清理下载记录或改用更小的附件。"
+
+    /** 已知大小能在开始前拦住；未知大小放行，运行中按实际字节数检查上限。 */
     private fun guard(task: DownloadTask, directory: File): String? {
         val expected = task.asset.size
         if (expected <= 0) return null

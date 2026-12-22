@@ -7,6 +7,8 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -19,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,6 +74,11 @@ fun DownloadsScreen(
             .sortedByDescending { it.createdAt }
     }
     val used = remember(mine) { mine.sumOf { it.bytes } }
+    var pendingRemoval by remember(session, username) { mutableStateOf<List<DownloadTask>?>(null) }
+
+    pendingRemoval?.let { selected ->
+        DownloadRemovalDialog(session, downloads, selected, onDismiss = { pendingRemoval = null })
+    }
 
     Scaffold(
         topBar = {
@@ -106,6 +114,11 @@ fun DownloadsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Text(
+                        "大小未知的附件下载前无法检查空间与上限，也不计入已用容量；下载中超过上限会停止，完成后按实际大小计入。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     if (username.isNullOrBlank()) {
                         Text(
                             "无法确认当前账号，下载记录暂不可用。",
@@ -114,10 +127,10 @@ fun DownloadsScreen(
                         )
                     } else {
                         TextButton(
-                            onClick = { downloads.clearFinished(session.host.id, username) },
+                            onClick = { pendingRemoval = mine.filter { it.status != DownloadStatus.Running } },
                             enabled = mine.any { it.status != DownloadStatus.Running },
                         ) {
-                            Text("清理已完成的下载")
+                            Text("清理已结束的任务")
                         }
                     }
                 }
@@ -137,6 +150,13 @@ fun DownloadsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (task.asset.size <= 0 && task.status != DownloadStatus.Completed) {
+                        Text(
+                            "大小未知 · 下载前无法检查空间与上限，超过上限会停止。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                     DownloadProgress(task)
                     DownloadActions(
                         task = task,
@@ -144,12 +164,58 @@ fun DownloadsScreen(
                         onRetry = { downloads.retry(session, task.id) },
                         onOpen = { downloads.uriFor(task)?.let { openDownload(context, it, task.asset.mimeType) } },
                         onExport = { export(task) },
-                        onRemove = { downloads.remove(task.id) },
+                        onRemove = { pendingRemoval = listOf(task) }
                     )
                 }
             }
         }
     }
+}
+
+@Composable
+internal fun DownloadRemovalDialog(
+    session: CnbSession,
+    downloads: DownloadManager,
+    selected: List<DownloadTask>,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val files = selected.filter { it.filePath != null }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("删除下载记录？") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("将删除当前账号的 ${selected.size} 条已结束任务记录。")
+                if (selected.size == 1) {
+                    Text(selected.first().asset.name.ifBlank { "未命名附件" })
+                }
+                Text(
+                    if (files.isEmpty()) "这些记录没有关联的已下载文件。"
+                    else "同时删除应用内的 ${files.size} 个下载文件，约 ${formatFileSize(files.sumOf { it.bytes })}。",
+                )
+                Text("已导出到其他位置的副本不受影响。此操作无法撤销。")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                val removed = downloads.remove(session, selected)
+                Toast.makeText(
+                    context,
+                    if (removed == selected.size) "已删除 $removed 条记录。"
+                    else "部分记录未删除，账号、任务或文件状态可能已变化，请重新确认。",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }) {
+                Text(if (files.isEmpty()) "删除记录" else "删除记录和文件")
+            }
+        },
+    )
 }
 
 internal fun statusLabel(task: DownloadTask): String = when (task.status) {

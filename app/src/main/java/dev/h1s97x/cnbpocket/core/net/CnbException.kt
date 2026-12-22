@@ -41,7 +41,7 @@ sealed class CnbException(
     ) : CnbException(errmsg ?: "服务端返回 $httpCode", traceId, errcode)
 
     class Network(cause: Throwable) :
-        CnbException("连不上 CNB：${cause.message}。检查网络或实例地址是否正确。", cause = cause)
+        CnbException("网络不可用或连接失败，请检查网络后重试。", cause = cause)
 
     /** 还没发出请求就被拦下：表单填错、本地状态不对。与网络错误共用一套展示。 */
     class InvalidInput(reason: String) : CnbException(reason)

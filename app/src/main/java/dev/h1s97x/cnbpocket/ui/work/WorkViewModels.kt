@@ -10,7 +10,6 @@ import dev.h1s97x.cnbpocket.data.model.PullRequest
 import dev.h1s97x.cnbpocket.data.repo.RepoRepository
 import dev.h1s97x.cnbpocket.ui.RequestExecutor
 import dev.h1s97x.cnbpocket.ui.UiState
-import dev.h1s97x.cnbpocket.ui.toUiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -48,6 +47,8 @@ data class WorkListUiState(
     val hasMore: Boolean = false,
     val loadingMore: Boolean = false,
     val loadMoreError: String? = null,
+    val refreshing: Boolean = false,
+    val refreshError: String? = null,
 )
 
 class WorkListViewModel(
@@ -68,22 +69,51 @@ class WorkListViewModel(
     fun selectFilter(filter: WorkFilter) {
         if (filter == _state.value.filter) return
         _state.update { it.copy(filter = filter) }
-        refresh()
+        refresh(reset = true)
     }
 
-    fun refresh() {
+    fun refresh() = refresh(reset = false)
+
+    private fun refresh(reset: Boolean) {
         val filter = _state.value.filter
+        val keepContent = !reset && _state.value.entries is UiState.Ready
         page = 1
         _state.update {
-            it.copy(entries = UiState.Loading, hasMore = false, loadingMore = false, loadMoreError = null)
+            it.copy(
+                entries = if (keepContent) it.entries else UiState.Loading,
+                hasMore = if (keepContent) it.hasMore else false,
+                loadingMore = false,
+                loadMoreError = null,
+                refreshing = keepContent,
+                refreshError = null,
+            )
         }
         requests.execute(
             block = { fetch(1, filter) },
             onResult = { result ->
-                _state.update {
-                    it.copy(
-                        entries = result.toUiState(),
-                        hasMore = result.getOrNull()?.size == PAGE_SIZE,
+                _state.update { state ->
+                    result.fold(
+                        onSuccess = { items ->
+                            val deduped = items.distinctBy { it.number }
+                            state.copy(
+                                entries = UiState.Ready(deduped),
+                                hasMore = items.size == PAGE_SIZE,
+                                refreshing = false,
+                                refreshError = null,
+                            )
+                        },
+                        onFailure = { error ->
+                            if (keepContent && state.entries is UiState.Ready) {
+                                state.copy(refreshing = false, refreshError = errorMessage(error))
+                            } else {
+                                state.copy(
+                                    entries = UiState.Failed(error as? CnbException ?: CnbException.Network(error)),
+                                    hasMore = false,
+                                    refreshing = false,
+                                    refreshError = null,
+                                )
+                            }
+                        },
                     )
                 }
             },
@@ -92,7 +122,7 @@ class WorkListViewModel(
 
     fun loadMore() {
         val current = _state.value
-        if (current.loadingMore || !current.hasMore || current.entries !is UiState.Ready) return
+        if (current.refreshing || current.loadingMore || !current.hasMore || current.entries !is UiState.Ready) return
         val nextPage = page + 1
         _state.update { it.copy(loadingMore = true, loadMoreError = null) }
         requests.execute(
@@ -102,7 +132,7 @@ class WorkListViewModel(
                     val existing = (state.entries as? UiState.Ready)?.value.orEmpty()
                     state.copy(
                         entries = result.fold(
-                            onSuccess = { UiState.Ready(existing + it) },
+                            onSuccess = { UiState.Ready((existing + it).distinctBy { entry -> entry.number }) },
                             onFailure = { UiState.Ready(existing) },
                         ),
                         hasMore = if (result.isSuccess) result.getOrNull()?.size == PAGE_SIZE else state.hasMore,
@@ -148,6 +178,7 @@ data class IssueDetailUiState(
     val commentsHasMore: Boolean = false,
     val loadingMoreComments: Boolean = false,
     val loadMoreError: String? = null,
+    val refreshError: String? = null,
 )
 
 class IssueDetailViewModel(
@@ -168,17 +199,49 @@ class IssueDetailViewModel(
 
     fun refresh() {
         commentPage = 1
-        _state.update { IssueDetailUiState() }
+        val current = _state.value
+        val keepIssue = current.issue is UiState.Ready
+        val keepComments = current.comments is UiState.Ready
+        _state.update {
+            it.copy(
+                issue = if (keepIssue) it.issue else UiState.Loading,
+                comments = if (keepComments) it.comments else UiState.Loading,
+                commentsHasMore = if (keepComments) it.commentsHasMore else false,
+                loadingMoreComments = false,
+                loadMoreError = null,
+                refreshError = null,
+            )
+        }
         detailRequests.execute(
             block = { repositories.issue(session, repoPath, number) },
-            onResult = { result -> _state.update { it.copy(issue = result.toUiState()) } },
+            onResult = { result ->
+                _state.update { state ->
+                    result.fold(
+                        onSuccess = { issue -> state.copy(issue = UiState.Ready(issue)) },
+                        onFailure = { error ->
+                            if (keepIssue && state.issue is UiState.Ready) {
+                                state.copy(refreshError = state.refreshError ?: errorMessage(error))
+                            } else {
+                                state.copy(issue = UiState.Failed(error as? CnbException ?: CnbException.Network(error)))
+                            }
+                        },
+                    )
+                }
+            },
         )
-        loadComments()
+        loadComments(keepExisting = keepComments)
     }
 
     fun retryComments() {
         commentPage = 1
-        _state.update { it.copy(comments = UiState.Loading, commentsHasMore = false, loadMoreError = null) }
+        _state.update {
+            it.copy(
+                comments = UiState.Loading,
+                commentsHasMore = false,
+                loadMoreError = null,
+                refreshError = null,
+            )
+        }
         loadComments()
     }
 
@@ -194,7 +257,7 @@ class IssueDetailViewModel(
                     val existing = (state.comments as? UiState.Ready)?.value.orEmpty()
                     state.copy(
                         comments = result.fold(
-                            onSuccess = { UiState.Ready(existing + it) },
+                            onSuccess = { UiState.Ready((existing + it).distinctBy { comment -> comment.id }) },
                             onFailure = { UiState.Ready(existing) },
                         ),
                         commentsHasMore = if (result.isSuccess) result.getOrNull()?.size == PAGE_SIZE else state.commentsHasMore,
@@ -207,14 +270,28 @@ class IssueDetailViewModel(
         )
     }
 
-    private fun loadComments() {
+    private fun loadComments(keepExisting: Boolean = false) {
         commentRequests.execute(
             block = { repositories.issueComments(session, repoPath, number, 1, PAGE_SIZE) },
             onResult = { result ->
-                _state.update {
-                    it.copy(
-                        comments = result.toUiState(),
-                        commentsHasMore = result.getOrNull()?.size == PAGE_SIZE,
+                _state.update { state ->
+                    result.fold(
+                        onSuccess = { comments ->
+                            state.copy(
+                                comments = UiState.Ready(comments.distinctBy { it.id }),
+                                commentsHasMore = comments.size == PAGE_SIZE,
+                            )
+                        },
+                        onFailure = { error ->
+                            if (keepExisting && state.comments is UiState.Ready) {
+                                state.copy(refreshError = state.refreshError ?: errorMessage(error))
+                            } else {
+                                state.copy(
+                                    comments = UiState.Failed(error as? CnbException ?: CnbException.Network(error)),
+                                    commentsHasMore = false,
+                                )
+                            }
+                        },
                     )
                 }
             },

@@ -8,7 +8,6 @@ import dev.h1s97x.cnbpocket.data.model.Issue
 import dev.h1s97x.cnbpocket.data.repo.RepoRepository
 import dev.h1s97x.cnbpocket.ui.RequestExecutor
 import dev.h1s97x.cnbpocket.ui.UiState
-import dev.h1s97x.cnbpocket.ui.toUiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -25,6 +24,8 @@ data class MyIssuesUiState(
     val hasMore: Boolean = false,
     val loadingMore: Boolean = false,
     val loadMoreError: String? = null,
+    val refreshing: Boolean = false,
+    val refreshError: String? = null,
 )
 
 class MyIssuesViewModel(
@@ -44,28 +45,56 @@ class MyIssuesViewModel(
     fun selectFilter(filter: MyIssueFilter) {
         if (filter == _state.value.filter) return
         _state.update { it.copy(filter = filter) }
-        refresh()
+        refresh(reset = true)
     }
 
     fun selectWorkFilter(filter: WorkFilter) {
         if (filter == _state.value.workFilter) return
         _state.update { it.copy(workFilter = filter) }
-        refresh()
+        refresh(reset = true)
     }
 
-    fun refresh() {
+    fun refresh() = refresh(reset = false)
+
+    private fun refresh(reset: Boolean) {
         val current = _state.value
+        val keepContent = !reset && current.issues is UiState.Ready
         page = 1
         _state.update {
-            it.copy(issues = UiState.Loading, hasMore = false, loadingMore = false, loadMoreError = null)
+            it.copy(
+                issues = if (keepContent) it.issues else UiState.Loading,
+                hasMore = if (keepContent) it.hasMore else false,
+                loadingMore = false,
+                loadMoreError = null,
+                refreshing = keepContent,
+                refreshError = null,
+            )
         }
         requests.execute(
             block = { fetch(1, current.filter, current.workFilter) },
             onResult = { result ->
-                _state.update {
-                    it.copy(
-                        issues = result.toUiState(),
-                        hasMore = result.getOrNull()?.size == PAGE_SIZE,
+                _state.update { state ->
+                    result.fold(
+                        onSuccess = { issues ->
+                            state.copy(
+                                issues = UiState.Ready(issues.distinctBy { it.number }),
+                                hasMore = issues.size == PAGE_SIZE,
+                                refreshing = false,
+                                refreshError = null,
+                            )
+                        },
+                        onFailure = { error ->
+                            if (keepContent && state.issues is UiState.Ready) {
+                                state.copy(refreshing = false, refreshError = errorMessage(error))
+                            } else {
+                                state.copy(
+                                    issues = UiState.Failed(error as? CnbException ?: CnbException.Network(error)),
+                                    hasMore = false,
+                                    refreshing = false,
+                                    refreshError = null,
+                                )
+                            }
+                        },
                     )
                 }
             },
@@ -74,7 +103,7 @@ class MyIssuesViewModel(
 
     fun loadMore() {
         val current = _state.value
-        if (current.loadingMore || !current.hasMore || current.issues !is UiState.Ready) return
+        if (current.refreshing || current.loadingMore || !current.hasMore || current.issues !is UiState.Ready) return
         val nextPage = page + 1
         _state.update { it.copy(loadingMore = true, loadMoreError = null) }
         requests.execute(
@@ -84,7 +113,7 @@ class MyIssuesViewModel(
                     val existing = (state.issues as? UiState.Ready)?.value.orEmpty()
                     state.copy(
                         issues = result.fold(
-                            onSuccess = { UiState.Ready(existing + it) },
+                            onSuccess = { UiState.Ready((existing + it).distinctBy { issue -> issue.number }) },
                             onFailure = { UiState.Ready(existing) },
                         ),
                         hasMore = if (result.isSuccess) result.getOrNull()?.size == PAGE_SIZE else state.hasMore,
