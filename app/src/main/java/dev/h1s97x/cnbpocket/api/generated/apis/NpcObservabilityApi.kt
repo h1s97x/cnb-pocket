@@ -31,7 +31,7 @@ interface NpcObservabilityApi {
      * @return [DtoNpcActionListResult]
      */
     @GET("{repo}/-/npc-observability/actions")
-    suspend fun npcObservabilityActions(@Path("repo") repo: kotlin.String, @Query("end_time") endTime: kotlin.String? = null, @Query("event") event: kotlin.String? = null, @Query("npc_name") npcName: kotlin.String? = null, @Query("npc_slug") npcSlug: kotlin.String? = null, @Query("page") page: kotlin.Int? = null, @Query("page_size") pageSize: kotlin.Int? = null, @Query("start_time") startTime: kotlin.String? = null, @Query("trigger_username") triggerUsername: kotlin.String? = null): DtoNpcActionListResult
+    suspend fun npcObservabilityActions(@Path("repo", encoded = true) repo: kotlin.String, @Query("end_time") endTime: kotlin.String? = null, @Query("event") event: kotlin.String? = null, @Query("npc_name") npcName: kotlin.String? = null, @Query("npc_slug") npcSlug: kotlin.String? = null, @Query("page") page: kotlin.Int? = null, @Query("page_size") pageSize: kotlin.Int? = null, @Query("start_time") startTime: kotlin.String? = null, @Query("trigger_username") triggerUsername: kotlin.String? = null): DtoNpcActionListResult
 
     /**
      * GET {repo}/-/npc-observability/commits
@@ -50,7 +50,7 @@ interface NpcObservabilityApi {
      * @return [DtoNpcCommitListResult]
      */
     @GET("{repo}/-/npc-observability/commits")
-    suspend fun npcObservabilityCommits(@Path("repo") repo: kotlin.String, @Query("end_time") endTime: kotlin.String? = null, @Query("npc_name") npcName: kotlin.String? = null, @Query("npc_slug") npcSlug: kotlin.String? = null, @Query("page") page: kotlin.Int? = null, @Query("page_size") pageSize: kotlin.Int? = null, @Query("start_time") startTime: kotlin.String? = null): DtoNpcCommitListResult
+    suspend fun npcObservabilityCommits(@Path("repo", encoded = true) repo: kotlin.String, @Query("end_time") endTime: kotlin.String? = null, @Query("npc_name") npcName: kotlin.String? = null, @Query("npc_slug") npcSlug: kotlin.String? = null, @Query("page") page: kotlin.Int? = null, @Query("page_size") pageSize: kotlin.Int? = null, @Query("start_time") startTime: kotlin.String? = null): DtoNpcCommitListResult
 
     /**
      * GET {repo}/-/npc-observability/prs
@@ -70,6 +70,6 @@ interface NpcObservabilityApi {
      * @return [DtoNpcPrListResult]
      */
     @GET("{repo}/-/npc-observability/prs")
-    suspend fun npcObservabilityPrs(@Path("repo") repo: kotlin.String, @Query("end_time") endTime: kotlin.String? = null, @Query("npc_name") npcName: kotlin.String? = null, @Query("npc_slug") npcSlug: kotlin.String? = null, @Query("page") page: kotlin.Int? = null, @Query("page_size") pageSize: kotlin.Int? = null, @Query("start_time") startTime: kotlin.String? = null, @Query("state") state: kotlin.String? = null): DtoNpcPrListResult
+    suspend fun npcObservabilityPrs(@Path("repo", encoded = true) repo: kotlin.String, @Query("end_time") endTime: kotlin.String? = null, @Query("npc_name") npcName: kotlin.String? = null, @Query("npc_slug") npcSlug: kotlin.String? = null, @Query("page") page: kotlin.Int? = null, @Query("page_size") pageSize: kotlin.Int? = null, @Query("start_time") startTime: kotlin.String? = null, @Query("state") state: kotlin.String? = null): DtoNpcPrListResult
 
 }

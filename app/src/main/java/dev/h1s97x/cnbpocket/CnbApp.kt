@@ -14,12 +14,14 @@ import dev.h1s97x.cnbpocket.core.store.ReadingPositionStore
 import dev.h1s97x.cnbpocket.core.store.RecentRepoStore
 import dev.h1s97x.cnbpocket.core.store.SecureTokenStore
 import dev.h1s97x.cnbpocket.core.store.SettingsStore
+import dev.h1s97x.cnbpocket.data.repo.AccountInfoRepository
 import dev.h1s97x.cnbpocket.data.repo.ActivityRepository
 import dev.h1s97x.cnbpocket.data.repo.AuthRepository
 import dev.h1s97x.cnbpocket.data.repo.DownloadManager
 import dev.h1s97x.cnbpocket.data.repo.FeedRepository
 import dev.h1s97x.cnbpocket.data.repo.ReleaseAssetDownloader
 import dev.h1s97x.cnbpocket.data.repo.RepoRepository
+import dev.h1s97x.cnbpocket.data.repo.WorkspaceRepository
 
 class CnbApp : Application() {
 
@@ -59,4 +61,6 @@ class AppContainer(app: Application) {
     val activity = ActivityRepository(clients, readStore, activityWatch)
     val issueDrafts = IssueDraftStore(app)
     val pullViewed = PullViewedStore(app)
+    val accountInfo = AccountInfoRepository(clients)
+    val workspaces = WorkspaceRepository(clients)
 }

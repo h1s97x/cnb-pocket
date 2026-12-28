@@ -55,7 +55,7 @@ interface RepositoriesApi {
      * @return [Unit]
      */
     @DELETE("{repo}")
-    suspend fun deleteRepo(@Path("repo") repo: kotlin.String, @Header("x-cnb-identity-ticket") xCnbIdentityTicket: kotlin.String? = null)
+    suspend fun deleteRepo(@Path("repo", encoded = true) repo: kotlin.String, @Header("x-cnb-identity-ticket") xCnbIdentityTicket: kotlin.String? = null)
 
     /**
      * GET {repo}
@@ -68,7 +68,7 @@ interface RepositoriesApi {
      * @return [DtoRepos4User]
      */
     @GET("{repo}")
-    suspend fun getByID(@Path("repo") repo: kotlin.String): DtoRepos4User
+    suspend fun getByID(@Path("repo", encoded = true) repo: kotlin.String): DtoRepos4User
 
 
     /**
@@ -380,7 +380,7 @@ interface RepositoriesApi {
      * @return [DtoListForks]
      */
     @GET("{repo}/-/forks")
-    suspend fun listForksRepos(@Path("repo") repo: kotlin.String, @Query("start_from_root") startFromRoot: kotlin.Boolean? = false, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): DtoListForks
+    suspend fun listForksRepos(@Path("repo", encoded = true) repo: kotlin.String, @Query("start_from_root") startFromRoot: kotlin.Boolean? = false, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): DtoListForks
 
     /**
      * PUT {slug}/-/pinned-repos
@@ -408,7 +408,7 @@ interface RepositoriesApi {
      * @return [Unit]
      */
     @POST("{repo}/-/transfer")
-    suspend fun transferRepo(@Path("repo") repo: kotlin.String, @Body request: DtoTransferSlugReq)
+    suspend fun transferRepo(@Path("repo", encoded = true) repo: kotlin.String, @Body request: DtoTransferSlugReq)
 
     /**
      * POST {slug}/-/settings/unarchive
@@ -435,6 +435,6 @@ interface RepositoriesApi {
      * @return [Unit]
      */
     @PATCH("{repo}")
-    suspend fun updateRepo(@Path("repo") repo: kotlin.String, @Body request: DtoRepoPatch)
+    suspend fun updateRepo(@Path("repo", encoded = true) repo: kotlin.String, @Body request: DtoRepoPatch)
 
 }

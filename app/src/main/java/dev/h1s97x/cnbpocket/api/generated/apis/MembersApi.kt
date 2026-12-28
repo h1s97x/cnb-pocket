@@ -74,7 +74,7 @@ interface MembersApi {
      * @return [Unit]
      */
     @POST("{repo}/-/members/{username}")
-    suspend fun addMembersOfRepo(@Path("repo") repo: kotlin.String, @Path("username") username: kotlin.String, @Body request: DtoUpdateMembersRequest)
+    suspend fun addMembersOfRepo(@Path("repo", encoded = true) repo: kotlin.String, @Path("username") username: kotlin.String, @Body request: DtoUpdateMembersRequest)
 
     /**
      * DELETE {group}/-/members/{username}
@@ -102,7 +102,7 @@ interface MembersApi {
      * @return [Unit]
      */
     @DELETE("{repo}/-/members/{username}")
-    suspend fun deleteMembersOfRepo(@Path("repo") repo: kotlin.String, @Path("username") username: kotlin.String)
+    suspend fun deleteMembersOfRepo(@Path("repo", encoded = true) repo: kotlin.String, @Path("username") username: kotlin.String)
 
     /**
      * DELETE {slug}/-/outside-collaborators/{username}
@@ -172,7 +172,7 @@ interface MembersApi {
      * @return [DtoMemberAccessLevelInSlugUnion]
      */
     @GET("{repo}/-/members/access-level")
-    suspend fun getMemberAccessLevelOfRepo(@Path("repo") repo: kotlin.String, @Query("include_inherit") includeInherit: kotlin.Boolean? = true): DtoMemberAccessLevelInSlugUnion
+    suspend fun getMemberAccessLevelOfRepo(@Path("repo", encoded = true) repo: kotlin.String, @Query("include_inherit") includeInherit: kotlin.Boolean? = true): DtoMemberAccessLevelInSlugUnion
 
 
     /**
@@ -334,7 +334,7 @@ interface MembersApi {
      * @return [kotlin.collections.List<DtoListInheritMembers>]
      */
     @GET("{repo}/-/inherit-members")
-    suspend fun listInheritMembersOfRepo(@Path("repo") repo: kotlin.String, @Query("search") search: kotlin.String? = null, @Query("role") role: RoleListInheritMembersOfRepo? = null, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<DtoListInheritMembers>
+    suspend fun listInheritMembersOfRepo(@Path("repo", encoded = true) repo: kotlin.String, @Query("search") search: kotlin.String? = null, @Query("role") role: RoleListInheritMembersOfRepo? = null, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<DtoListInheritMembers>
 
     /**
      * GET {group}/-/members/{username}/access-level
@@ -390,7 +390,7 @@ interface MembersApi {
      * @return [kotlin.collections.List<DtoMemberAccessLevel>]
      */
     @GET("{repo}/-/members/{username}/access-level")
-    suspend fun listMemberAccessLevelOfRepo(@Path("repo") repo: kotlin.String, @Path("username") username: kotlin.String): kotlin.collections.List<DtoMemberAccessLevel>
+    suspend fun listMemberAccessLevelOfRepo(@Path("repo", encoded = true) repo: kotlin.String, @Path("username") username: kotlin.String): kotlin.collections.List<DtoMemberAccessLevel>
 
 
     /**
@@ -450,7 +450,7 @@ interface MembersApi {
      * @return [kotlin.collections.List<DtoUsersWithAccessLevelInSlug>]
      */
     @GET("{repo}/-/members")
-    suspend fun listMembersOfRepo(@Path("repo") repo: kotlin.String, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10, @Query("role") role: RoleListMembersOfRepo? = null, @Query("search") search: kotlin.String? = null): kotlin.collections.List<DtoUsersWithAccessLevelInSlug>
+    suspend fun listMembersOfRepo(@Path("repo", encoded = true) repo: kotlin.String, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10, @Query("role") role: RoleListMembersOfRepo? = null, @Query("search") search: kotlin.String? = null): kotlin.collections.List<DtoUsersWithAccessLevelInSlug>
 
 
     /**
@@ -509,7 +509,7 @@ interface MembersApi {
      * @return [Unit]
      */
     @PUT("{repo}/-/members/{username}")
-    suspend fun updateMembersOfRepo(@Path("repo") repo: kotlin.String, @Path("username") username: kotlin.String, @Body request: DtoUpdateMembersRequest)
+    suspend fun updateMembersOfRepo(@Path("repo", encoded = true) repo: kotlin.String, @Path("username") username: kotlin.String, @Body request: DtoUpdateMembersRequest)
 
 
     /**

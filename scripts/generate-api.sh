@@ -67,4 +67,14 @@ for fn in os.listdir(sys.argv[1]):
     open(p, 'w', encoding='utf-8').write(s)
 PY
 
+# CNB 的 {repo} 本身含 `/`，需保留原始斜杠，不能让 Retrofit 默认编码
+python3 - "$OUT/apis" <<'PY'
+import os, sys
+for fn in os.listdir(sys.argv[1]):
+    p = os.path.join(sys.argv[1], fn)
+    s = open(p, encoding='utf-8').read()
+    if '@Path("repo") repo:' in s:
+        open(p, 'w', encoding='utf-8').write(s.replace('@Path("repo") repo:', '@Path("repo", encoded = true) repo:'))
+PY
+
 echo "generated: $(find "$OUT" -name '*.kt' | wc -l) files"

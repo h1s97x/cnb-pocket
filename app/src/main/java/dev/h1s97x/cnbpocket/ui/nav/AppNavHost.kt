@@ -35,8 +35,10 @@ import dev.h1s97x.cnbpocket.ui.repository.RepositoryTab
 import dev.h1s97x.cnbpocket.ui.release.ReleaseDetailScreen
 import dev.h1s97x.cnbpocket.ui.release.ReleaseListScreen
 import dev.h1s97x.cnbpocket.ui.settings.AboutScreen
+import dev.h1s97x.cnbpocket.ui.settings.AccountInfoScreen
 import dev.h1s97x.cnbpocket.ui.settings.SettingsScreen
 import dev.h1s97x.cnbpocket.ui.settings.GuestSettingsScreen
+import dev.h1s97x.cnbpocket.ui.workspace.WorkspaceScreen
 import dev.h1s97x.cnbpocket.ui.work.IssueDetailScreen
 import dev.h1s97x.cnbpocket.ui.work.IssueEditorMode
 import dev.h1s97x.cnbpocket.ui.work.IssueEditorScreen
@@ -63,6 +65,8 @@ object Route {
     const val RELEASE_LIST = "repository/{repo}/releases"
     const val RELEASE_DETAIL = "repository/{repo}/releases/{releaseId}"
     const val DOWNLOADS = "downloads"
+    const val ACCOUNT_INFO = "account-info"
+    const val WORKSPACES = "workspaces"
     const val ABOUT = "about"
     const val PUBLIC_REPO = "public-repo/{repo}"
 
@@ -262,6 +266,8 @@ fun AppNavHost(
                         onOpenLogin = openLogin,
                         onOpenDownloads = { nav.navigate(Route.DOWNLOADS) },
                         onOpenAbout = { nav.navigate(Route.ABOUT) },
+                        onOpenAccountInfo = { nav.navigate(Route.ACCOUNT_INFO) },
+                        onOpenWorkspaces = { nav.navigate(Route.WORKSPACES) },
                     )
                 }
             }
@@ -301,6 +307,20 @@ fun AppNavHost(
                         onOpenIssue = { repo, number ->
                             nav.navigate(Route.workDetail(repo, WorkType.ISSUE, number))
                         },
+                    )
+                }
+                composable(Route.ACCOUNT_INFO) {
+                    AccountInfoScreen(
+                        session = activeSession,
+                        accounts = container.accountInfo,
+                        onBack = { nav.popBackStack() },
+                    )
+                }
+                composable(Route.WORKSPACES) {
+                    WorkspaceScreen(
+                        session = activeSession,
+                        workspaces = container.workspaces,
+                        onBack = { nav.popBackStack() },
                     )
                 }
                 composable(Route.DOWNLOADS) {

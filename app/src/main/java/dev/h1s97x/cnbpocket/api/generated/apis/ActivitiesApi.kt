@@ -79,6 +79,6 @@ interface ActivitiesApi {
      * @return [kotlin.collections.List<DtoUsersResult>]
      */
     @GET("{repo}/-/top-activity-users")
-    suspend fun topContributors(@Path("repo") repo: kotlin.String, @Query("top") top: kotlin.Int? = 5): kotlin.collections.List<DtoUsersResult>
+    suspend fun topContributors(@Path("repo", encoded = true) repo: kotlin.String, @Query("top") top: kotlin.Int? = 5): kotlin.collections.List<DtoUsersResult>
 
 }

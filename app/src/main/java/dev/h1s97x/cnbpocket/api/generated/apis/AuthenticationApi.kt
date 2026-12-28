@@ -23,6 +23,6 @@ interface AuthenticationApi {
      * @return [DtoIDTokenResponse]
      */
     @POST("{repo}/-/id_token")
-    suspend fun exchangeOidcIDToken(@Path("repo") repo: kotlin.String, @Body request: DtoIDTokenRequest): DtoIDTokenResponse
+    suspend fun exchangeOidcIDToken(@Path("repo", encoded = true) repo: kotlin.String, @Body request: DtoIDTokenRequest): DtoIDTokenResponse
 
 }

@@ -26,6 +26,6 @@ interface SecurityApi {
      * @return [DtoRepoSecurityOverview]
      */
     @GET("{repo}/-/security/overview")
-    suspend fun getRepoSecurityOverview(@Path("repo") repo: kotlin.String, @Query("types") types: kotlin.String? = null, @Query("tab") tab: kotlin.String? = null): DtoRepoSecurityOverview
+    suspend fun getRepoSecurityOverview(@Path("repo", encoded = true) repo: kotlin.String, @Query("types") types: kotlin.String? = null, @Query("tab") tab: kotlin.String? = null): DtoRepoSecurityOverview
 
 }

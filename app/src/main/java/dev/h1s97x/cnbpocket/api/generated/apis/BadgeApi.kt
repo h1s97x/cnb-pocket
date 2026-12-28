@@ -28,7 +28,7 @@ interface BadgeApi {
      * @return [DtoGetBadgeResult]
      */
     @HTTP(method = "GET", path = "{repo}/-/badge/git/{sha}/{badge}", hasBody = true)
-    suspend fun getBadge(@Path("repo") repo: kotlin.String, @Path("sha") sha: kotlin.String, @Path("badge") badge: kotlin.String, @Body request: DtoGetBadgeReq): DtoGetBadgeResult
+    suspend fun getBadge(@Path("repo", encoded = true) repo: kotlin.String, @Path("sha") sha: kotlin.String, @Path("badge") badge: kotlin.String, @Body request: DtoGetBadgeReq): DtoGetBadgeResult
 
     /**
      * GET {repo}/-/badge/list
@@ -42,7 +42,7 @@ interface BadgeApi {
      * @return [DtoListBadgeResult]
      */
     @HTTP(method = "GET", path = "{repo}/-/badge/list", hasBody = true)
-    suspend fun listBadge(@Path("repo") repo: kotlin.String, @Body request: kotlin.Any): DtoListBadgeResult
+    suspend fun listBadge(@Path("repo", encoded = true) repo: kotlin.String, @Body request: kotlin.Any): DtoListBadgeResult
 
     /**
      * POST {repo}/-/badge/upload
@@ -56,6 +56,6 @@ interface BadgeApi {
      * @return [DtoUploadBadgeResult]
      */
     @POST("{repo}/-/badge/upload")
-    suspend fun uploadBadge(@Path("repo") repo: kotlin.String, @Body request: DtoUploadBadgeReq): DtoUploadBadgeResult
+    suspend fun uploadBadge(@Path("repo", encoded = true) repo: kotlin.String, @Body request: DtoUploadBadgeReq): DtoUploadBadgeResult
 
 }

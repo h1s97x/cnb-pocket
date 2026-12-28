@@ -46,7 +46,7 @@ interface GitApi {
      * @return [ApiBlob]
      */
     @POST("{repo}/-/git/blobs")
-    suspend fun createBlob(@Path("repo") repo: kotlin.String, @Body postBlobForm: ApiPostBlobForm): ApiBlob
+    suspend fun createBlob(@Path("repo", encoded = true) repo: kotlin.String, @Body postBlobForm: ApiPostBlobForm): ApiBlob
 
     /**
      * POST {repo}/-/git/branches
@@ -62,7 +62,7 @@ interface GitApi {
      * @return [Unit]
      */
     @POST("{repo}/-/git/branches")
-    suspend fun createBranch(@Path("repo") repo: kotlin.String, @Body createBranchForm: OpenapiCreateBranchForm)
+    suspend fun createBranch(@Path("repo", encoded = true) repo: kotlin.String, @Body createBranchForm: OpenapiCreateBranchForm)
 
     /**
      * POST {repo}/-/git/branch-locks/{branch}
@@ -78,7 +78,7 @@ interface GitApi {
      * @return [Unit]
      */
     @POST("{repo}/-/git/branch-locks/{branch}")
-    suspend fun createBranchLock(@Path("repo") repo: kotlin.String, @Path("branch") branch: kotlin.String)
+    suspend fun createBranchLock(@Path("repo", encoded = true) repo: kotlin.String, @Path("branch") branch: kotlin.String)
 
     /**
      * POST {repo}/-/git/tags
@@ -94,7 +94,7 @@ interface GitApi {
      * @return [ApiTag]
      */
     @POST("{repo}/-/git/tags")
-    suspend fun createTag(@Path("repo") repo: kotlin.String, @Body postTagForm: ApiPostTagFrom): ApiTag
+    suspend fun createTag(@Path("repo", encoded = true) repo: kotlin.String, @Body postTagForm: ApiPostTagFrom): ApiTag
 
     /**
      * DELETE {repo}/-/git/branches/{branch}
@@ -110,7 +110,7 @@ interface GitApi {
      * @return [Unit]
      */
     @DELETE("{repo}/-/git/branches/{branch}")
-    suspend fun deleteBranch(@Path("repo") repo: kotlin.String, @Path("branch") branch: kotlin.String)
+    suspend fun deleteBranch(@Path("repo", encoded = true) repo: kotlin.String, @Path("branch") branch: kotlin.String)
 
     /**
      * DELETE {repo}/-/git/branch-locks/{branch}
@@ -126,7 +126,7 @@ interface GitApi {
      * @return [Unit]
      */
     @DELETE("{repo}/-/git/branch-locks/{branch}")
-    suspend fun deleteBranchLock(@Path("repo") repo: kotlin.String, @Path("branch") branch: kotlin.String)
+    suspend fun deleteBranchLock(@Path("repo", encoded = true) repo: kotlin.String, @Path("branch") branch: kotlin.String)
 
     /**
      * DELETE {repo}/-/git/commit-annotations/{sha}/{key}
@@ -143,7 +143,7 @@ interface GitApi {
      * @return [Unit]
      */
     @DELETE("{repo}/-/git/commit-annotations/{sha}/{key}")
-    suspend fun deleteCommitAnnotation(@Path("repo") repo: kotlin.String, @Path("sha") sha: kotlin.String, @Path("key") key: kotlin.String)
+    suspend fun deleteCommitAnnotation(@Path("repo", encoded = true) repo: kotlin.String, @Path("sha") sha: kotlin.String, @Path("key") key: kotlin.String)
 
     /**
      * DELETE {repo}/-/git/commit-assets/{sha1}/{asset_id}
@@ -160,7 +160,7 @@ interface GitApi {
      * @return [Unit]
      */
     @DELETE("{repo}/-/git/commit-assets/{sha1}/{asset_id}")
-    suspend fun deleteCommitAsset(@Path("repo") repo: kotlin.String, @Path("sha1") sha1: kotlin.String, @Path("asset_id") assetId: kotlin.String)
+    suspend fun deleteCommitAsset(@Path("repo", encoded = true) repo: kotlin.String, @Path("sha1") sha1: kotlin.String, @Path("asset_id") assetId: kotlin.String)
 
     /**
      * DELETE {repo}/-/git/tags/{tag}
@@ -176,7 +176,7 @@ interface GitApi {
      * @return [Unit]
      */
     @DELETE("{repo}/-/git/tags/{tag}")
-    suspend fun deleteTag(@Path("repo") repo: kotlin.String, @Path("tag") tag: kotlin.String)
+    suspend fun deleteTag(@Path("repo", encoded = true) repo: kotlin.String, @Path("tag") tag: kotlin.String)
 
     /**
      * DELETE {repo}/-/git/tag-annotations/{tag_with_key}
@@ -192,7 +192,7 @@ interface GitApi {
      * @return [Unit]
      */
     @DELETE("{repo}/-/git/tag-annotations/{tag_with_key}")
-    suspend fun deleteTagAnnotation(@Path("repo") repo: kotlin.String, @Path("tag_with_key") tagWithKey: kotlin.String)
+    suspend fun deleteTagAnnotation(@Path("repo", encoded = true) repo: kotlin.String, @Path("tag_with_key") tagWithKey: kotlin.String)
 
     /**
      * GET {repo}/-/git/archive/{ref_with_path}
@@ -207,7 +207,7 @@ interface GitApi {
      * @return [Unit]
      */
     @GET("{repo}/-/git/archive/{ref_with_path}")
-    suspend fun getArchive(@Path("repo") repo: kotlin.String, @Path("ref_with_path") refWithPath: kotlin.String)
+    suspend fun getArchive(@Path("repo", encoded = true) repo: kotlin.String, @Path("ref_with_path") refWithPath: kotlin.String)
 
     /**
      * GET {repo}/-/git/archive-commit-changed-files/{sha1}
@@ -222,7 +222,7 @@ interface GitApi {
      * @return [Unit]
      */
     @GET("{repo}/-/git/archive-commit-changed-files/{sha1}")
-    suspend fun getArchiveCommitChangedFiles(@Path("repo") repo: kotlin.String, @Path("sha1") sha1: kotlin.String)
+    suspend fun getArchiveCommitChangedFiles(@Path("repo", encoded = true) repo: kotlin.String, @Path("sha1") sha1: kotlin.String)
 
     /**
      * GET {repo}/-/git/archive-compare-changed-files/{base_head}
@@ -237,7 +237,7 @@ interface GitApi {
      * @return [Unit]
      */
     @GET("{repo}/-/git/archive-compare-changed-files/{base_head}")
-    suspend fun getArchiveCompareChangedFiles(@Path("repo") repo: kotlin.String, @Path("base_head") baseHead: kotlin.String)
+    suspend fun getArchiveCompareChangedFiles(@Path("repo", encoded = true) repo: kotlin.String, @Path("base_head") baseHead: kotlin.String)
 
     /**
      * GET {repo}/-/git/branches/{branch}
@@ -253,7 +253,7 @@ interface GitApi {
      * @return [ApiBranchDetail]
      */
     @GET("{repo}/-/git/branches/{branch}")
-    suspend fun getBranch(@Path("repo") repo: kotlin.String, @Path("branch") branch: kotlin.String): ApiBranchDetail
+    suspend fun getBranch(@Path("repo", encoded = true) repo: kotlin.String, @Path("branch") branch: kotlin.String): ApiBranchDetail
 
     /**
      * GET {repo}/-/git/commits/{ref}
@@ -269,7 +269,7 @@ interface GitApi {
      * @return [ApiCommit]
      */
     @GET("{repo}/-/git/commits/{ref}")
-    suspend fun getCommit(@Path("repo") repo: kotlin.String, @Path("ref") ref: kotlin.String): ApiCommit
+    suspend fun getCommit(@Path("repo", encoded = true) repo: kotlin.String, @Path("ref") ref: kotlin.String): ApiCommit
 
     /**
      * GET {repo}/-/git/commit-annotations/{sha}
@@ -285,7 +285,7 @@ interface GitApi {
      * @return [kotlin.collections.List<WebCommitAnnotation>]
      */
     @GET("{repo}/-/git/commit-annotations/{sha}")
-    suspend fun getCommitAnnotations(@Path("repo") repo: kotlin.String, @Path("sha") sha: kotlin.String): kotlin.collections.List<WebCommitAnnotation>
+    suspend fun getCommitAnnotations(@Path("repo", encoded = true) repo: kotlin.String, @Path("sha") sha: kotlin.String): kotlin.collections.List<WebCommitAnnotation>
 
     /**
      * POST {repo}/-/git/commit-annotations-in-batch
@@ -301,7 +301,7 @@ interface GitApi {
      * @return [kotlin.collections.List<WebCommitAnnotationInBatch>]
      */
     @POST("{repo}/-/git/commit-annotations-in-batch")
-    suspend fun getCommitAnnotationsInBatch(@Path("repo") repo: kotlin.String, @Body getCommitAnnotationsForm: WebGetCommitAnnotationsInBatchForm): kotlin.collections.List<WebCommitAnnotationInBatch>
+    suspend fun getCommitAnnotationsInBatch(@Path("repo", encoded = true) repo: kotlin.String, @Body getCommitAnnotationsForm: WebGetCommitAnnotationsInBatchForm): kotlin.collections.List<WebCommitAnnotationInBatch>
 
     /**
      * GET {repo}/-/commit-assets/download/{commit_id}/{filename}
@@ -317,7 +317,7 @@ interface GitApi {
      * @return [Unit]
      */
     @GET("{repo}/-/commit-assets/download/{commit_id}/{filename}")
-    suspend fun getCommitAssets(@Path("repo") repo: kotlin.String, @Path("commit_id") commitId: kotlin.String, @Path("filename") filename: kotlin.String, @Query("share") share: kotlin.Boolean? = false)
+    suspend fun getCommitAssets(@Path("repo", encoded = true) repo: kotlin.String, @Path("commit_id") commitId: kotlin.String, @Path("filename") filename: kotlin.String, @Query("share") share: kotlin.Boolean? = false)
 
     /**
      * GET {repo}/-/git/commit-assets/{sha1}
@@ -333,7 +333,7 @@ interface GitApi {
      * @return [kotlin.collections.List<ApiCommitAsset>]
      */
     @GET("{repo}/-/git/commit-assets/{sha1}")
-    suspend fun getCommitAssetsBySha(@Path("repo") repo: kotlin.String, @Path("sha1") sha1: kotlin.String): kotlin.collections.List<ApiCommitAsset>
+    suspend fun getCommitAssetsBySha(@Path("repo", encoded = true) repo: kotlin.String, @Path("sha1") sha1: kotlin.String): kotlin.collections.List<ApiCommitAsset>
 
     /**
      * GET {repo}/-/git/commit-statuses/{commitish}
@@ -349,7 +349,7 @@ interface GitApi {
      * @return [kotlin.collections.List<GitInternalDtoApiCommitStatus>]
      */
     @GET("{repo}/-/git/commit-statuses/{commitish}")
-    suspend fun getCommitStatuses(@Path("repo") repo: kotlin.String, @Path("commitish") commitish: kotlin.String): kotlin.collections.List<GitInternalDtoApiCommitStatus>
+    suspend fun getCommitStatuses(@Path("repo", encoded = true) repo: kotlin.String, @Path("commitish") commitish: kotlin.String): kotlin.collections.List<GitInternalDtoApiCommitStatus>
 
     /**
      * GET {repo}/-/git/compare/{base_head}
@@ -365,7 +365,7 @@ interface GitApi {
      * @return [ApiCompareResponse]
      */
     @GET("{repo}/-/git/compare/{base_head}")
-    suspend fun getCompareCommits(@Path("repo") repo: kotlin.String, @Path("base_head") baseHead: kotlin.String): ApiCompareResponse
+    suspend fun getCompareCommits(@Path("repo", encoded = true) repo: kotlin.String, @Path("base_head") baseHead: kotlin.String): ApiCompareResponse
 
     /**
      * GET {repo}/-/git/contents/{file_path}
@@ -382,7 +382,7 @@ interface GitApi {
      * @return [ApiContent]
      */
     @GET("{repo}/-/git/contents/{file_path}")
-    suspend fun getContent(@Path("repo") repo: kotlin.String, @Path("file_path") filePath: kotlin.String, @Query("ref") ref: kotlin.String? = null): ApiContent
+    suspend fun getContent(@Path("repo", encoded = true) repo: kotlin.String, @Path("file_path") filePath: kotlin.String, @Query("ref") ref: kotlin.String? = null): ApiContent
 
     /**
      * GET {repo}/-/git/contents
@@ -398,7 +398,7 @@ interface GitApi {
      * @return [ApiContent]
      */
     @GET("{repo}/-/git/contents")
-    suspend fun getContentWithoutPath(@Path("repo") repo: kotlin.String, @Query("ref") ref: kotlin.String? = null): ApiContent
+    suspend fun getContentWithoutPath(@Path("repo", encoded = true) repo: kotlin.String, @Query("ref") ref: kotlin.String? = null): ApiContent
 
     /**
      * GET {repo}/-/git/head
@@ -413,7 +413,7 @@ interface GitApi {
      * @return [OpenapiHeadRef]
      */
     @GET("{repo}/-/git/head")
-    suspend fun getHead(@Path("repo") repo: kotlin.String): OpenapiHeadRef
+    suspend fun getHead(@Path("repo", encoded = true) repo: kotlin.String): OpenapiHeadRef
 
     /**
      * GET {slug}/-/lfs/{oid}
@@ -446,7 +446,7 @@ interface GitApi {
      * @return [kotlin.String]
      */
     @GET("{repo}/-/git/raw/{ref_with_path}")
-    suspend fun getRaw(@Path("repo") repo: kotlin.String, @Path("ref_with_path") refWithPath: kotlin.String, @Query("max_in_byte") maxInByte: kotlin.Int? = 0): kotlin.String
+    suspend fun getRaw(@Path("repo", encoded = true) repo: kotlin.String, @Path("ref_with_path") refWithPath: kotlin.String, @Query("max_in_byte") maxInByte: kotlin.Int? = 0): kotlin.String
 
     /**
      * GET {repo}/-/git/tags/{tag}
@@ -462,7 +462,7 @@ interface GitApi {
      * @return [ApiTag]
      */
     @GET("{repo}/-/git/tags/{tag}")
-    suspend fun getTag(@Path("repo") repo: kotlin.String, @Path("tag") tag: kotlin.String): ApiTag
+    suspend fun getTag(@Path("repo", encoded = true) repo: kotlin.String, @Path("tag") tag: kotlin.String): ApiTag
 
     /**
      * GET {repo}/-/git/tag-annotations/{tag}
@@ -478,7 +478,7 @@ interface GitApi {
      * @return [kotlin.collections.List<WebTagAnnotation>]
      */
     @GET("{repo}/-/git/tag-annotations/{tag}")
-    suspend fun getTagAnnotations(@Path("repo") repo: kotlin.String, @Path("tag") tag: kotlin.String): kotlin.collections.List<WebTagAnnotation>
+    suspend fun getTagAnnotations(@Path("repo", encoded = true) repo: kotlin.String, @Path("tag") tag: kotlin.String): kotlin.collections.List<WebTagAnnotation>
 
     /**
      * GET {repo}/-/git/branches
@@ -496,7 +496,7 @@ interface GitApi {
      * @return [kotlin.collections.List<ApiBranch>]
      */
     @GET("{repo}/-/git/branches")
-    suspend fun listBranches(@Path("repo") repo: kotlin.String, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10, @Query("query") query: kotlin.String? = null): kotlin.collections.List<ApiBranch>
+    suspend fun listBranches(@Path("repo", encoded = true) repo: kotlin.String, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10, @Query("query") query: kotlin.String? = null): kotlin.collections.List<ApiBranch>
 
     /**
      * GET {repo}/-/git/commits
@@ -518,7 +518,7 @@ interface GitApi {
      * @return [kotlin.collections.List<ApiCommit>]
      */
     @GET("{repo}/-/git/commits")
-    suspend fun listCommits(@Path("repo") repo: kotlin.String, @Query("sha") sha: kotlin.String? = null, @Query("author") author: kotlin.String? = null, @Query("committer") committer: kotlin.String? = null, @Query("since") since: kotlin.String? = null, @Query("until") until: kotlin.String? = null, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<ApiCommit>
+    suspend fun listCommits(@Path("repo", encoded = true) repo: kotlin.String, @Query("sha") sha: kotlin.String? = null, @Query("author") author: kotlin.String? = null, @Query("committer") committer: kotlin.String? = null, @Query("since") since: kotlin.String? = null, @Query("until") until: kotlin.String? = null, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<ApiCommit>
 
     /**
      * GET {repo}/-/git/tags
@@ -535,7 +535,7 @@ interface GitApi {
      * @return [kotlin.collections.List<ApiTag>]
      */
     @GET("{repo}/-/git/tags")
-    suspend fun listTags(@Path("repo") repo: kotlin.String, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<ApiTag>
+    suspend fun listTags(@Path("repo", encoded = true) repo: kotlin.String, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<ApiTag>
 
     /**
      * PATCH {repo}/-/git/commit-assets/{sha1}/{asset_id}
@@ -554,7 +554,7 @@ interface GitApi {
      * @return [ApiCommitAsset]
      */
     @PATCH("{repo}/-/git/commit-assets/{sha1}/{asset_id}")
-    suspend fun patchCommitAsset(@Path("repo") repo: kotlin.String, @Path("sha1") sha1: kotlin.String, @Path("asset_id") assetId: kotlin.String, @Body patchCommitAssetForm: OpenapiPatchCommitAssetForm): ApiCommitAsset
+    suspend fun patchCommitAsset(@Path("repo", encoded = true) repo: kotlin.String, @Path("sha1") sha1: kotlin.String, @Path("asset_id") assetId: kotlin.String, @Body patchCommitAssetForm: OpenapiPatchCommitAssetForm): ApiCommitAsset
 
     /**
      * POST {repo}/-/git/commit-assets/{sha1}/asset-upload-confirmation/{upload_token}/{asset_path}
@@ -573,7 +573,7 @@ interface GitApi {
      * @return [Unit]
      */
     @POST("{repo}/-/git/commit-assets/{sha1}/asset-upload-confirmation/{upload_token}/{asset_path}")
-    suspend fun postCommitAssetUploadConfirmation(@Path("repo") repo: kotlin.String, @Path("sha1") sha1: kotlin.String, @Path("upload_token") uploadToken: kotlin.String, @Path("asset_path") assetPath: kotlin.String, @Query("ttl") ttl: kotlin.Long? = null)
+    suspend fun postCommitAssetUploadConfirmation(@Path("repo", encoded = true) repo: kotlin.String, @Path("sha1") sha1: kotlin.String, @Path("upload_token") uploadToken: kotlin.String, @Path("asset_path") assetPath: kotlin.String, @Query("ttl") ttl: kotlin.Long? = null)
 
     /**
      * POST {repo}/-/git/commit-assets/{sha1}/asset-upload-url
@@ -590,7 +590,7 @@ interface GitApi {
      * @return [OpenapiCommitAssetUploadURL]
      */
     @POST("{repo}/-/git/commit-assets/{sha1}/asset-upload-url")
-    suspend fun postCommitAssetUploadURL(@Path("repo") repo: kotlin.String, @Path("sha1") sha1: kotlin.String, @Body createCommitAssetUploadUrlForm: OpenapiPostCommitAssetUploadURLForm): OpenapiCommitAssetUploadURL
+    suspend fun postCommitAssetUploadURL(@Path("repo", encoded = true) repo: kotlin.String, @Path("sha1") sha1: kotlin.String, @Body createCommitAssetUploadUrlForm: OpenapiPostCommitAssetUploadURLForm): OpenapiCommitAssetUploadURL
 
     /**
      * PUT {repo}/-/git/commit-annotations/{sha}
@@ -607,7 +607,7 @@ interface GitApi {
      * @return [Unit]
      */
     @PUT("{repo}/-/git/commit-annotations/{sha}")
-    suspend fun putCommitAnnotations(@Path("repo") repo: kotlin.String, @Path("sha") sha: kotlin.String, @Body putCommitAnnotationsForm: OpenapiPutCommitAnnotationsForm)
+    suspend fun putCommitAnnotations(@Path("repo", encoded = true) repo: kotlin.String, @Path("sha") sha: kotlin.String, @Body putCommitAnnotationsForm: OpenapiPutCommitAnnotationsForm)
 
     /**
      * PUT {repo}/-/git/tag-annotations/{tag}
@@ -624,6 +624,6 @@ interface GitApi {
      * @return [Unit]
      */
     @PUT("{repo}/-/git/tag-annotations/{tag}")
-    suspend fun putTagAnnotations(@Path("repo") repo: kotlin.String, @Path("tag") tag: kotlin.String, @Body putTagAnnotationsForm: OpenapiPutTagAnnotationsForm)
+    suspend fun putTagAnnotations(@Path("repo", encoded = true) repo: kotlin.String, @Path("tag") tag: kotlin.String, @Body putTagAnnotationsForm: OpenapiPutTagAnnotationsForm)
 
 }

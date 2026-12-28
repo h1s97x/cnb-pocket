@@ -23,6 +23,6 @@ interface AIApi {
      * @return [DtoAiChatCompletionsResult]
      */
     @POST("{repo}/-/ai/chat/completions")
-    suspend fun aiChatCompletions(@Path("repo") repo: kotlin.String, @Body request: DtoAiChatCompletionsReq): DtoAiChatCompletionsResult
+    suspend fun aiChatCompletions(@Path("repo", encoded = true) repo: kotlin.String, @Body request: DtoAiChatCompletionsReq): DtoAiChatCompletionsResult
 
 }

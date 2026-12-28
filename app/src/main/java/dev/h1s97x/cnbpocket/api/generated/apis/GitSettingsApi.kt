@@ -28,7 +28,7 @@ interface GitSettingsApi {
      * @return [Unit]
      */
     @DELETE("{repo}/-/settings/branch-protections/{id}")
-    suspend fun deleteBranchProtection(@Path("repo") repo: kotlin.String, @Path("id") id: kotlin.String)
+    suspend fun deleteBranchProtection(@Path("repo", encoded = true) repo: kotlin.String, @Path("id") id: kotlin.String)
 
     /**
      * GET {repo}/-/settings/branch-protections/{id}
@@ -44,7 +44,7 @@ interface GitSettingsApi {
      * @return [ApiBranchProtection]
      */
     @GET("{repo}/-/settings/branch-protections/{id}")
-    suspend fun getBranchProtection(@Path("repo") repo: kotlin.String, @Path("id") id: kotlin.String): ApiBranchProtection
+    suspend fun getBranchProtection(@Path("repo", encoded = true) repo: kotlin.String, @Path("id") id: kotlin.String): ApiBranchProtection
 
     /**
      * GET {repo}/-/settings/cloud-native-build
@@ -59,7 +59,7 @@ interface GitSettingsApi {
      * @return [ApiPipelineSettings]
      */
     @GET("{repo}/-/settings/cloud-native-build")
-    suspend fun getPipelineSettings(@Path("repo") repo: kotlin.String): ApiPipelineSettings
+    suspend fun getPipelineSettings(@Path("repo", encoded = true) repo: kotlin.String): ApiPipelineSettings
 
     /**
      * GET {repo}/-/settings/pull-request
@@ -74,7 +74,7 @@ interface GitSettingsApi {
      * @return [ApiPullRequestSettings]
      */
     @GET("{repo}/-/settings/pull-request")
-    suspend fun getPullRequestSettings(@Path("repo") repo: kotlin.String): ApiPullRequestSettings
+    suspend fun getPullRequestSettings(@Path("repo", encoded = true) repo: kotlin.String): ApiPullRequestSettings
 
     /**
      * GET {repo}/-/settings/push-limit
@@ -89,7 +89,7 @@ interface GitSettingsApi {
      * @return [ApiPushLimitSettings]
      */
     @GET("{repo}/-/settings/push-limit")
-    suspend fun getPushLimitSettings(@Path("repo") repo: kotlin.String): ApiPushLimitSettings
+    suspend fun getPushLimitSettings(@Path("repo", encoded = true) repo: kotlin.String): ApiPushLimitSettings
 
     /**
      * GET {repo}/-/settings/branch-protections
@@ -104,7 +104,7 @@ interface GitSettingsApi {
      * @return [kotlin.collections.List<ApiBranchProtection>]
      */
     @GET("{repo}/-/settings/branch-protections")
-    suspend fun listBranchProtections(@Path("repo") repo: kotlin.String): kotlin.collections.List<ApiBranchProtection>
+    suspend fun listBranchProtections(@Path("repo", encoded = true) repo: kotlin.String): kotlin.collections.List<ApiBranchProtection>
 
     /**
      * PATCH {repo}/-/settings/branch-protections/{id}
@@ -121,7 +121,7 @@ interface GitSettingsApi {
      * @return [Unit]
      */
     @PATCH("{repo}/-/settings/branch-protections/{id}")
-    suspend fun patchBranchProtection(@Path("repo") repo: kotlin.String, @Path("id") id: kotlin.String, @Body branchProtectionForm: ApiBranchProtection)
+    suspend fun patchBranchProtection(@Path("repo", encoded = true) repo: kotlin.String, @Path("id") id: kotlin.String, @Body branchProtectionForm: ApiBranchProtection)
 
     /**
      * POST {repo}/-/settings/branch-protections
@@ -137,7 +137,7 @@ interface GitSettingsApi {
      * @return [Unit]
      */
     @POST("{repo}/-/settings/branch-protections")
-    suspend fun postBranchProtection(@Path("repo") repo: kotlin.String, @Body branchProtectionForm: ApiBranchProtection)
+    suspend fun postBranchProtection(@Path("repo", encoded = true) repo: kotlin.String, @Body branchProtectionForm: ApiBranchProtection)
 
     /**
      * PUT {repo}/-/settings/cloud-native-build
@@ -153,7 +153,7 @@ interface GitSettingsApi {
      * @return [Unit]
      */
     @PUT("{repo}/-/settings/cloud-native-build")
-    suspend fun putPipelineSettings(@Path("repo") repo: kotlin.String, @Body pipelineForm: ApiPipelineSettings)
+    suspend fun putPipelineSettings(@Path("repo", encoded = true) repo: kotlin.String, @Body pipelineForm: ApiPipelineSettings)
 
     /**
      * PUT {repo}/-/settings/pull-request
@@ -169,7 +169,7 @@ interface GitSettingsApi {
      * @return [Unit]
      */
     @PUT("{repo}/-/settings/pull-request")
-    suspend fun putPullRequestSettings(@Path("repo") repo: kotlin.String, @Body pullRequestForm: ApiPullRequestSettings)
+    suspend fun putPullRequestSettings(@Path("repo", encoded = true) repo: kotlin.String, @Body pullRequestForm: ApiPullRequestSettings)
 
     /**
      * PUT {repo}/-/settings/push-limit
@@ -185,6 +185,6 @@ interface GitSettingsApi {
      * @return [Unit]
      */
     @PUT("{repo}/-/settings/push-limit")
-    suspend fun putPushLimitSettings(@Path("repo") repo: kotlin.String, @Body pushLimitForm: ApiPushLimitSettings)
+    suspend fun putPushLimitSettings(@Path("repo", encoded = true) repo: kotlin.String, @Body pushLimitForm: ApiPushLimitSettings)
 
 }

@@ -27,7 +27,7 @@ interface KnowledgeBaseApi {
      * @return [Unit]
      */
     @DELETE("{repo}/-/knowledge/base")
-    suspend fun deleteKnowledgeBase(@Path("repo") repo: kotlin.String)
+    suspend fun deleteKnowledgeBase(@Path("repo", encoded = true) repo: kotlin.String)
 
     /**
      * GET {repo}/-/knowledge/base
@@ -42,7 +42,7 @@ interface KnowledgeBaseApi {
      * @return [DtoKnowledgeBaseInfoRes]
      */
     @GET("{repo}/-/knowledge/base")
-    suspend fun getKnowledgeBaseInfo(@Path("repo") repo: kotlin.String): DtoKnowledgeBaseInfoRes
+    suspend fun getKnowledgeBaseInfo(@Path("repo", encoded = true) repo: kotlin.String): DtoKnowledgeBaseInfoRes
 
     /**
      * GET {repo}/-/knowledge/embedding/models
@@ -57,7 +57,7 @@ interface KnowledgeBaseApi {
      * @return [kotlin.collections.List<DtoEmbeddingModel>]
      */
     @GET("{repo}/-/knowledge/embedding/models")
-    suspend fun getModels(@Path("repo") repo: kotlin.String): kotlin.collections.List<DtoEmbeddingModel>
+    suspend fun getModels(@Path("repo", encoded = true) repo: kotlin.String): kotlin.collections.List<DtoEmbeddingModel>
 
     /**
      * POST {repo}/-/knowledge/base/query
@@ -73,7 +73,7 @@ interface KnowledgeBaseApi {
      * @return [kotlin.collections.List<DtoQueryKnowledgeBaseRes>]
      */
     @POST("{repo}/-/knowledge/base/query")
-    suspend fun queryKnowledgeBase(@Path("repo") repo: kotlin.String, @Body query: DtoQueryKnowledgeBaseReq): kotlin.collections.List<DtoQueryKnowledgeBaseRes>
+    suspend fun queryKnowledgeBase(@Path("repo", encoded = true) repo: kotlin.String, @Body query: DtoQueryKnowledgeBaseReq): kotlin.collections.List<DtoQueryKnowledgeBaseRes>
 
     /**
      * GET {repo}/-/knowledge/base/query
@@ -92,7 +92,7 @@ interface KnowledgeBaseApi {
      * @return [kotlin.collections.List<DtoQueryKnowledgeBaseRes>]
      */
     @GET("{repo}/-/knowledge/base/query")
-    suspend fun queryKnowledgeBaseGet(@Path("repo") repo: kotlin.String, @Query("query") query: kotlin.String, @Query("top_k") topK: kotlin.Int? = null, @Query("score_threshold") scoreThreshold: java.math.BigDecimal? = null, @Query("metadata_filtering_conditions") metadataFilteringConditions: kotlin.String? = null): kotlin.collections.List<DtoQueryKnowledgeBaseRes>
+    suspend fun queryKnowledgeBaseGet(@Path("repo", encoded = true) repo: kotlin.String, @Query("query") query: kotlin.String, @Query("top_k") topK: kotlin.Int? = null, @Query("score_threshold") scoreThreshold: java.math.BigDecimal? = null, @Query("metadata_filtering_conditions") metadataFilteringConditions: kotlin.String? = null): kotlin.collections.List<DtoQueryKnowledgeBaseRes>
 
     /**
      * GET search/npc

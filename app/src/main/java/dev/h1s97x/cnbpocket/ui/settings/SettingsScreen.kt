@@ -46,6 +46,8 @@ fun SettingsScreen(
     onOpenDownloads: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenMyIssues: () -> Unit,
+    onOpenAccountInfo: () -> Unit,
+    onOpenWorkspaces: () -> Unit,
     viewModel: SettingsViewModel = viewModel(factory = viewModelFactory {
         initializer { SettingsViewModel(auth) }
     }),
@@ -174,6 +176,15 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+
+            SettingsGroup(title = "云端能力") {
+                TextButton(onClick = onOpenWorkspaces, modifier = Modifier.fillMaxWidth()) {
+                    Text("云原生开发环境", fontWeight = FontWeight.Bold)
+                }
+                TextButton(onClick = onOpenAccountInfo, modifier = Modifier.fillMaxWidth()) {
+                    Text("账号与授权（邮箱 / GPG / 权限范围）", fontWeight = FontWeight.Bold)
                 }
             }
 

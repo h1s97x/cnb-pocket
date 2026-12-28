@@ -42,7 +42,7 @@ interface WorkspaceApi {
      * @return [DtoWorkspaceDetailResult]
      */
     @GET("{repo}/-/workspace/detail/{sn}")
-    suspend fun getWorkspaceDetail(@Path("repo") repo: kotlin.String, @Path("sn") sn: kotlin.String): DtoWorkspaceDetailResult
+    suspend fun getWorkspaceDetail(@Path("repo", encoded = true) repo: kotlin.String, @Path("sn") sn: kotlin.String): DtoWorkspaceDetailResult
 
     /**
      * GET workspace/list
@@ -75,7 +75,7 @@ interface WorkspaceApi {
      * @return [DtoStartWorkspaceResult]
      */
     @POST("{repo}/-/workspace/start")
-    suspend fun startWorkspace(@Path("repo") repo: kotlin.String, @Body request: DtoStartWorkspaceReq): DtoStartWorkspaceResult
+    suspend fun startWorkspace(@Path("repo", encoded = true) repo: kotlin.String, @Body request: DtoStartWorkspaceReq): DtoStartWorkspaceResult
 
     /**
      * POST workspace/stop

@@ -27,7 +27,7 @@ interface RepoLabelsApi {
      * @return [Unit]
      */
     @DELETE("{repo}/-/labels/{name}")
-    suspend fun deleteLabel(@Path("repo") repo: kotlin.String, @Path("name") name: kotlin.String)
+    suspend fun deleteLabel(@Path("repo", encoded = true) repo: kotlin.String, @Path("name") name: kotlin.String)
 
     /**
      * GET {repo}/-/labels
@@ -45,7 +45,7 @@ interface RepoLabelsApi {
      * @return [kotlin.collections.List<ApiLabel>]
      */
     @GET("{repo}/-/labels")
-    suspend fun listLabels(@Path("repo") repo: kotlin.String, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10, @Query("keyword") keyword: kotlin.String? = null): kotlin.collections.List<ApiLabel>
+    suspend fun listLabels(@Path("repo", encoded = true) repo: kotlin.String, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10, @Query("keyword") keyword: kotlin.String? = null): kotlin.collections.List<ApiLabel>
 
     /**
      * PATCH {repo}/-/labels/{name}
@@ -62,7 +62,7 @@ interface RepoLabelsApi {
      * @return [ApiLabel]
      */
     @PATCH("{repo}/-/labels/{name}")
-    suspend fun patchLabel(@Path("repo") repo: kotlin.String, @Path("name") name: kotlin.String, @Body patchLabelForm: ApiPatchLabelForm): ApiLabel
+    suspend fun patchLabel(@Path("repo", encoded = true) repo: kotlin.String, @Path("name") name: kotlin.String, @Body patchLabelForm: ApiPatchLabelForm): ApiLabel
 
     /**
      * POST {repo}/-/labels
@@ -78,6 +78,6 @@ interface RepoLabelsApi {
      * @return [ApiLabel]
      */
     @POST("{repo}/-/labels")
-    suspend fun postLabel(@Path("repo") repo: kotlin.String, @Body postLabelForm: ApiPostLabelForm): ApiLabel
+    suspend fun postLabel(@Path("repo", encoded = true) repo: kotlin.String, @Body postLabelForm: ApiPostLabelForm): ApiLabel
 
 }

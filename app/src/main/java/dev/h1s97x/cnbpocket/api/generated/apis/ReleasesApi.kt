@@ -31,7 +31,7 @@ interface ReleasesApi {
      * @return [Unit]
      */
     @DELETE("{repo}/-/releases/{release_id}")
-    suspend fun deleteRelease(@Path("repo") repo: kotlin.String, @Path("release_id") releaseId: kotlin.String)
+    suspend fun deleteRelease(@Path("repo", encoded = true) repo: kotlin.String, @Path("release_id") releaseId: kotlin.String)
 
     /**
      * DELETE {repo}/-/releases/{release_id}/assets/{asset_id}
@@ -48,7 +48,7 @@ interface ReleasesApi {
      * @return [Unit]
      */
     @DELETE("{repo}/-/releases/{release_id}/assets/{asset_id}")
-    suspend fun deleteReleaseAsset(@Path("repo") repo: kotlin.String, @Path("release_id") releaseId: kotlin.String, @Path("asset_id") assetId: kotlin.String)
+    suspend fun deleteReleaseAsset(@Path("repo", encoded = true) repo: kotlin.String, @Path("release_id") releaseId: kotlin.String, @Path("asset_id") assetId: kotlin.String)
 
     /**
      * GET {repo}/-/releases/latest
@@ -63,7 +63,7 @@ interface ReleasesApi {
      * @return [ApiRelease]
      */
     @GET("{repo}/-/releases/latest")
-    suspend fun getLatestRelease(@Path("repo") repo: kotlin.String): ApiRelease
+    suspend fun getLatestRelease(@Path("repo", encoded = true) repo: kotlin.String): ApiRelease
 
     /**
      * GET {repo}/-/releases/{release_id}/assets/{asset_id}
@@ -80,7 +80,7 @@ interface ReleasesApi {
      * @return [ApiReleaseAsset]
      */
     @GET("{repo}/-/releases/{release_id}/assets/{asset_id}")
-    suspend fun getReleaseAsset(@Path("repo") repo: kotlin.String, @Path("release_id") releaseId: kotlin.String, @Path("asset_id") assetId: kotlin.String): ApiReleaseAsset
+    suspend fun getReleaseAsset(@Path("repo", encoded = true) repo: kotlin.String, @Path("release_id") releaseId: kotlin.String, @Path("asset_id") assetId: kotlin.String): ApiReleaseAsset
 
     /**
      * GET {repo}/-/releases/{release_id}
@@ -96,7 +96,7 @@ interface ReleasesApi {
      * @return [ApiRelease]
      */
     @GET("{repo}/-/releases/{release_id}")
-    suspend fun getReleaseByID(@Path("repo") repo: kotlin.String, @Path("release_id") releaseId: kotlin.String): ApiRelease
+    suspend fun getReleaseByID(@Path("repo", encoded = true) repo: kotlin.String, @Path("release_id") releaseId: kotlin.String): ApiRelease
 
     /**
      * GET {repo}/-/releases/tags/{tag}
@@ -112,7 +112,7 @@ interface ReleasesApi {
      * @return [ApiRelease]
      */
     @GET("{repo}/-/releases/tags/{tag}")
-    suspend fun getReleaseByTag(@Path("repo") repo: kotlin.String, @Path("tag") tag: kotlin.String): ApiRelease
+    suspend fun getReleaseByTag(@Path("repo", encoded = true) repo: kotlin.String, @Path("tag") tag: kotlin.String): ApiRelease
 
     /**
      * GET {repo}/-/releases/download/{tag}/{filename}
@@ -128,7 +128,7 @@ interface ReleasesApi {
      * @return [Unit]
      */
     @GET("{repo}/-/releases/download/{tag}/{filename}")
-    suspend fun getReleasesAsset(@Path("repo") repo: kotlin.String, @Path("tag") tag: kotlin.String, @Path("filename") filename: kotlin.String, @Query("share") share: kotlin.Boolean? = false)
+    suspend fun getReleasesAsset(@Path("repo", encoded = true) repo: kotlin.String, @Path("tag") tag: kotlin.String, @Path("filename") filename: kotlin.String, @Query("share") share: kotlin.Boolean? = false)
 
     /**
      * HEAD {repo}/-/releases/download/{tag}/{filename}
@@ -143,7 +143,7 @@ interface ReleasesApi {
      * @return [Unit]
      */
     @HEAD("{repo}/-/releases/download/{tag}/{filename}")
-    suspend fun headReleasesAsset(@Path("repo") repo: kotlin.String, @Path("tag") tag: kotlin.String, @Path("filename") filename: kotlin.String)
+    suspend fun headReleasesAsset(@Path("repo", encoded = true) repo: kotlin.String, @Path("tag") tag: kotlin.String, @Path("filename") filename: kotlin.String)
 
     /**
      * GET {repo}/-/releases
@@ -160,7 +160,7 @@ interface ReleasesApi {
      * @return [kotlin.collections.List<ApiRelease>]
      */
     @GET("{repo}/-/releases")
-    suspend fun listReleases(@Path("repo") repo: kotlin.String, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<ApiRelease>
+    suspend fun listReleases(@Path("repo", encoded = true) repo: kotlin.String, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<ApiRelease>
 
     /**
      * PATCH {repo}/-/releases/{release_id}
@@ -177,7 +177,7 @@ interface ReleasesApi {
      * @return [Unit]
      */
     @PATCH("{repo}/-/releases/{release_id}")
-    suspend fun patchRelease(@Path("repo") repo: kotlin.String, @Path("release_id") releaseId: kotlin.String, @Body patchReleaseForm: OpenapiPatchReleaseForm)
+    suspend fun patchRelease(@Path("repo", encoded = true) repo: kotlin.String, @Path("release_id") releaseId: kotlin.String, @Body patchReleaseForm: OpenapiPatchReleaseForm)
 
     /**
      * PATCH {repo}/-/releases/{release_id}/assets/{asset_id}
@@ -196,7 +196,7 @@ interface ReleasesApi {
      * @return [ApiReleaseAsset]
      */
     @PATCH("{repo}/-/releases/{release_id}/assets/{asset_id}")
-    suspend fun patchReleaseAsset(@Path("repo") repo: kotlin.String, @Path("release_id") releaseId: kotlin.String, @Path("asset_id") assetId: kotlin.String, @Body patchReleaseAssetForm: OpenapiPatchReleaseAssetForm): ApiReleaseAsset
+    suspend fun patchReleaseAsset(@Path("repo", encoded = true) repo: kotlin.String, @Path("release_id") releaseId: kotlin.String, @Path("asset_id") assetId: kotlin.String, @Body patchReleaseAssetForm: OpenapiPatchReleaseAssetForm): ApiReleaseAsset
 
     /**
      * POST {repo}/-/releases
@@ -212,7 +212,7 @@ interface ReleasesApi {
      * @return [ApiRelease]
      */
     @POST("{repo}/-/releases")
-    suspend fun postRelease(@Path("repo") repo: kotlin.String, @Body createReleaseForm: OpenapiPostReleaseForm): ApiRelease
+    suspend fun postRelease(@Path("repo", encoded = true) repo: kotlin.String, @Body createReleaseForm: OpenapiPostReleaseForm): ApiRelease
 
     /**
      * POST {repo}/-/releases/{release_id}/asset-upload-confirmation/{upload_token}/{asset_path}
@@ -231,7 +231,7 @@ interface ReleasesApi {
      * @return [Unit]
      */
     @POST("{repo}/-/releases/{release_id}/asset-upload-confirmation/{upload_token}/{asset_path}")
-    suspend fun postReleaseAssetUploadConfirmation(@Path("repo") repo: kotlin.String, @Path("release_id") releaseId: kotlin.String, @Path("upload_token") uploadToken: kotlin.String, @Path("asset_path") assetPath: kotlin.String, @Query("ttl") ttl: kotlin.Long? = null)
+    suspend fun postReleaseAssetUploadConfirmation(@Path("repo", encoded = true) repo: kotlin.String, @Path("release_id") releaseId: kotlin.String, @Path("upload_token") uploadToken: kotlin.String, @Path("asset_path") assetPath: kotlin.String, @Query("ttl") ttl: kotlin.Long? = null)
 
     /**
      * POST {repo}/-/releases/{release_id}/asset-upload-url
@@ -248,6 +248,6 @@ interface ReleasesApi {
      * @return [OpenapiReleaseAssetUploadURL]
      */
     @POST("{repo}/-/releases/{release_id}/asset-upload-url")
-    suspend fun postReleaseAssetUploadURL(@Path("repo") repo: kotlin.String, @Path("release_id") releaseId: kotlin.String, @Body createReleaseAssetUploadUrlForm: OpenapiPostReleaseAssetUploadURLForm): OpenapiReleaseAssetUploadURL
+    suspend fun postReleaseAssetUploadURL(@Path("repo", encoded = true) repo: kotlin.String, @Path("release_id") releaseId: kotlin.String, @Body createReleaseAssetUploadUrlForm: OpenapiPostReleaseAssetUploadURLForm): OpenapiReleaseAssetUploadURL
 
 }

@@ -35,6 +35,14 @@ $:
       script: |
         cd "$CNB_BUILD_WORKSPACE"
         bash ./gradlew --no-daemon --console=plain :app:testDebugUnitTest
+    - name: 静态检查
+      script: |
+        cd "$CNB_BUILD_WORKSPACE"
+        bash ./gradlew --no-daemon --console=plain :app:lintDebug
+    - name: Release 构建（R8）
+      script: |
+        cd "$CNB_BUILD_WORKSPACE"
+        bash ./gradlew --no-daemon --console=plain :app:assembleRelease
     - name: Debug 构建
       script: |
         cd "$CNB_BUILD_WORKSPACE"

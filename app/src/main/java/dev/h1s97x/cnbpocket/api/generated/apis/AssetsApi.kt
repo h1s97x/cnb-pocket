@@ -24,7 +24,7 @@ interface AssetsApi {
      * @return [Unit]
      */
     @DELETE("{repo}/-/assets/{assetID}")
-    suspend fun deleteAsset(@Path("repo") repo: kotlin.String, @Path("assetID") assetID: kotlin.Long)
+    suspend fun deleteAsset(@Path("repo", encoded = true) repo: kotlin.String, @Path("assetID") assetID: kotlin.Long)
 
     /**
      * GET {repo}/-/files/{filePath}
@@ -38,7 +38,7 @@ interface AssetsApi {
      * @return [Unit]
      */
     @GET("{repo}/-/files/{filePath}")
-    suspend fun getFiles(@Path("repo") repo: kotlin.String, @Path("filePath") filePath: kotlin.String)
+    suspend fun getFiles(@Path("repo", encoded = true) repo: kotlin.String, @Path("filePath") filePath: kotlin.String)
 
     /**
      * GET {repo}/-/imgs/{imgPath}
@@ -52,7 +52,7 @@ interface AssetsApi {
      * @return [Unit]
      */
     @GET("{repo}/-/imgs/{imgPath}")
-    suspend fun getImgs(@Path("repo") repo: kotlin.String, @Path("imgPath") imgPath: kotlin.String)
+    suspend fun getImgs(@Path("repo", encoded = true) repo: kotlin.String, @Path("imgPath") imgPath: kotlin.String)
 
     /**
      * GET {slug}/-/list-assets

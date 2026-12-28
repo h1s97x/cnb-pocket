@@ -54,7 +54,7 @@ interface PullsApi {
      * @return [Unit]
      */
     @GET("{repo}/-/pulls/{number}/assignees/{assignee}")
-    suspend fun canUserBeAssignedToPull(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String, @Path("assignee") assignee: kotlin.String)
+    suspend fun canUserBeAssignedToPull(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String, @Path("assignee") assignee: kotlin.String)
 
     /**
      * DELETE {repo}/-/pulls/{number}/assignees
@@ -71,7 +71,7 @@ interface PullsApi {
      * @return [ApiPull]
      */
     @HTTP(method = "DELETE", path = "{repo}/-/pulls/{number}/assignees", hasBody = true)
-    suspend fun deletePullAssignees(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String, @Body deletePullAssigneesForm: ApiDeletePullAssigneesForm): ApiPull
+    suspend fun deletePullAssignees(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String, @Body deletePullAssigneesForm: ApiDeletePullAssigneesForm): ApiPull
 
     /**
      * DELETE {repo}/-/pulls/{number}/labels/{name}
@@ -88,7 +88,7 @@ interface PullsApi {
      * @return [ApiLabel]
      */
     @DELETE("{repo}/-/pulls/{number}/labels/{name}")
-    suspend fun deletePullLabel(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String, @Path("name") name: kotlin.String): ApiLabel
+    suspend fun deletePullLabel(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String, @Path("name") name: kotlin.String): ApiLabel
 
     /**
      * DELETE {repo}/-/pulls/{number}/labels
@@ -104,7 +104,7 @@ interface PullsApi {
      * @return [Unit]
      */
     @DELETE("{repo}/-/pulls/{number}/labels")
-    suspend fun deletePullLabels(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String)
+    suspend fun deletePullLabels(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String)
 
     /**
      * DELETE {repo}/-/pulls/{number}/reviewers
@@ -121,7 +121,7 @@ interface PullsApi {
      * @return [ApiPull]
      */
     @HTTP(method = "DELETE", path = "{repo}/-/pulls/{number}/reviewers", hasBody = true)
-    suspend fun deletePullReviewers(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String, @Body deletePullReviewersForm: ApiDeletePullReviewersForm): ApiPull
+    suspend fun deletePullReviewers(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String, @Body deletePullReviewersForm: ApiDeletePullReviewersForm): ApiPull
 
     /**
      * DELETE {repo}/-/files/{filePath}
@@ -135,7 +135,7 @@ interface PullsApi {
      * @return [Unit]
      */
     @DELETE("{repo}/-/files/{filePath}")
-    suspend fun deleteRepoFiles(@Path("repo") repo: kotlin.String, @Path("filePath") filePath: kotlin.String)
+    suspend fun deleteRepoFiles(@Path("repo", encoded = true) repo: kotlin.String, @Path("filePath") filePath: kotlin.String)
 
     /**
      * DELETE {repo}/-/imgs/{imgPath}
@@ -149,7 +149,7 @@ interface PullsApi {
      * @return [Unit]
      */
     @DELETE("{repo}/-/imgs/{imgPath}")
-    suspend fun deleteRepoImgs(@Path("repo") repo: kotlin.String, @Path("imgPath") imgPath: kotlin.String)
+    suspend fun deleteRepoImgs(@Path("repo", encoded = true) repo: kotlin.String, @Path("imgPath") imgPath: kotlin.String)
 
     /**
      * GET {repo}/-/files/{filePath}
@@ -163,7 +163,7 @@ interface PullsApi {
      * @return [Unit]
      */
     @GET("{repo}/-/files/{filePath}")
-    suspend fun getFiles(@Path("repo") repo: kotlin.String, @Path("filePath") filePath: kotlin.String)
+    suspend fun getFiles(@Path("repo", encoded = true) repo: kotlin.String, @Path("filePath") filePath: kotlin.String)
 
     /**
      * GET {repo}/-/imgs/{imgPath}
@@ -177,7 +177,7 @@ interface PullsApi {
      * @return [Unit]
      */
     @GET("{repo}/-/imgs/{imgPath}")
-    suspend fun getImgs(@Path("repo") repo: kotlin.String, @Path("imgPath") imgPath: kotlin.String)
+    suspend fun getImgs(@Path("repo", encoded = true) repo: kotlin.String, @Path("imgPath") imgPath: kotlin.String)
 
     /**
      * GET {repo}/-/files/pulls/{file_path}
@@ -191,7 +191,7 @@ interface PullsApi {
      * @return [Unit]
      */
     @GET("{repo}/-/files/pulls/{file_path}")
-    suspend fun getPrFiles(@Path("repo") repo: kotlin.String, @Path("file_path") filePath: kotlin.String)
+    suspend fun getPrFiles(@Path("repo", encoded = true) repo: kotlin.String, @Path("file_path") filePath: kotlin.String)
 
     /**
      * GET {repo}/-/imgs/pulls/{img_path}
@@ -205,7 +205,7 @@ interface PullsApi {
      * @return [Unit]
      */
     @GET("{repo}/-/imgs/pulls/{img_path}")
-    suspend fun getPrImgs(@Path("repo") repo: kotlin.String, @Path("img_path") imgPath: kotlin.String)
+    suspend fun getPrImgs(@Path("repo", encoded = true) repo: kotlin.String, @Path("img_path") imgPath: kotlin.String)
 
     /**
      * GET {repo}/-/pulls/{number}
@@ -221,7 +221,7 @@ interface PullsApi {
      * @return [ApiPull]
      */
     @GET("{repo}/-/pulls/{number}")
-    suspend fun getPull(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String): ApiPull
+    suspend fun getPull(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String): ApiPull
 
     /**
      * GET {repo}/-/pulls/{number}/comments/{comment_id}
@@ -238,7 +238,7 @@ interface PullsApi {
      * @return [ApiPullRequestComment]
      */
     @GET("{repo}/-/pulls/{number}/comments/{comment_id}")
-    suspend fun getPullComment(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String, @Path("comment_id") commentId: kotlin.Int): ApiPullRequestComment
+    suspend fun getPullComment(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String, @Path("comment_id") commentId: kotlin.Int): ApiPullRequestComment
 
     /**
      * GET {repo}/-/pulls/{number}/assignees
@@ -254,7 +254,7 @@ interface PullsApi {
      * @return [kotlin.collections.List<ApiUserInfo>]
      */
     @GET("{repo}/-/pulls/{number}/assignees")
-    suspend fun listPullAssignees(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String): kotlin.collections.List<ApiUserInfo>
+    suspend fun listPullAssignees(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String): kotlin.collections.List<ApiUserInfo>
 
     /**
      * GET {repo}/-/pulls/{number}/comments
@@ -272,7 +272,7 @@ interface PullsApi {
      * @return [kotlin.collections.List<ApiPullRequestComment>]
      */
     @GET("{repo}/-/pulls/{number}/comments")
-    suspend fun listPullComments(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<ApiPullRequestComment>
+    suspend fun listPullComments(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<ApiPullRequestComment>
 
     /**
      * GET {repo}/-/pulls/{number}/commit-statuses
@@ -288,7 +288,7 @@ interface PullsApi {
      * @return [ApiCommitStatuses]
      */
     @GET("{repo}/-/pulls/{number}/commit-statuses")
-    suspend fun listPullCommitStatuses(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.Int): ApiCommitStatuses
+    suspend fun listPullCommitStatuses(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.Int): ApiCommitStatuses
 
     /**
      * GET {repo}/-/pulls/{number}/commits
@@ -306,7 +306,7 @@ interface PullsApi {
      * @return [kotlin.collections.List<ApiCommit>]
      */
     @GET("{repo}/-/pulls/{number}/commits")
-    suspend fun listPullCommits(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<ApiCommit>
+    suspend fun listPullCommits(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<ApiCommit>
 
     /**
      * GET {repo}/-/pulls/{number}/files
@@ -322,7 +322,7 @@ interface PullsApi {
      * @return [kotlin.collections.List<ApiPullFile>]
      */
     @GET("{repo}/-/pulls/{number}/files")
-    suspend fun listPullFiles(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String): kotlin.collections.List<ApiPullFile>
+    suspend fun listPullFiles(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String): kotlin.collections.List<ApiPullFile>
 
     /**
      * GET {repo}/-/pulls/{number}/labels
@@ -340,7 +340,7 @@ interface PullsApi {
      * @return [kotlin.collections.List<ApiLabel>]
      */
     @GET("{repo}/-/pulls/{number}/labels")
-    suspend fun listPullLabels(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.Int, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<ApiLabel>
+    suspend fun listPullLabels(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.Int, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<ApiLabel>
 
     /**
      * GET {repo}/-/pulls/{number}/reviews/{review_id}/comments
@@ -359,7 +359,7 @@ interface PullsApi {
      * @return [kotlin.collections.List<ApiPullReviewComment>]
      */
     @GET("{repo}/-/pulls/{number}/reviews/{review_id}/comments")
-    suspend fun listPullReviewComments(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.Int, @Path("review_id") reviewId: kotlin.Int, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<ApiPullReviewComment>
+    suspend fun listPullReviewComments(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.Int, @Path("review_id") reviewId: kotlin.Int, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<ApiPullReviewComment>
 
     /**
      * GET {repo}/-/pulls/{number}/reviews
@@ -378,7 +378,7 @@ interface PullsApi {
      * @return [kotlin.collections.List<ApiPullReview>]
      */
     @GET("{repo}/-/pulls/{number}/reviews")
-    suspend fun listPullReviews(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<ApiPullReview>
+    suspend fun listPullReviews(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<ApiPullReview>
 
     /**
      * GET {repo}/-/pulls
@@ -409,7 +409,7 @@ interface PullsApi {
      * @return [kotlin.collections.List<ApiPullRequest>]
      */
     @GET("{repo}/-/pulls")
-    suspend fun listPulls(@Path("repo") repo: kotlin.String, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10, @Query("state") state: kotlin.String? = "open", @Query("authors") authors: kotlin.String? = null, @Query("reviewers") reviewers: kotlin.String? = null, @Query("reviewers_operator") reviewersOperator: kotlin.String? = "contains_any", @Query("assignees") assignees: kotlin.String? = null, @Query("assignees_operator") assigneesOperator: kotlin.String? = "contains_any", @Query("labels") labels: kotlin.String? = null, @Query("labels_operator") labelsOperator: kotlin.String? = "contains_any", @Query("base_ref") baseRef: kotlin.String? = null, @Query("updated_time_begin") updatedTimeBegin: kotlin.String? = null, @Query("updated_time_end") updatedTimeEnd: kotlin.String? = null, @Query("created_time_begin") createdTimeBegin: kotlin.String? = null, @Query("created_time_end") createdTimeEnd: kotlin.String? = null, @Query("order_by") orderBy: kotlin.String? = "-created_at"): kotlin.collections.List<ApiPullRequest>
+    suspend fun listPulls(@Path("repo", encoded = true) repo: kotlin.String, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10, @Query("state") state: kotlin.String? = "open", @Query("authors") authors: kotlin.String? = null, @Query("reviewers") reviewers: kotlin.String? = null, @Query("reviewers_operator") reviewersOperator: kotlin.String? = "contains_any", @Query("assignees") assignees: kotlin.String? = null, @Query("assignees_operator") assigneesOperator: kotlin.String? = "contains_any", @Query("labels") labels: kotlin.String? = null, @Query("labels_operator") labelsOperator: kotlin.String? = "contains_any", @Query("base_ref") baseRef: kotlin.String? = null, @Query("updated_time_begin") updatedTimeBegin: kotlin.String? = null, @Query("updated_time_end") updatedTimeEnd: kotlin.String? = null, @Query("created_time_begin") createdTimeBegin: kotlin.String? = null, @Query("created_time_end") createdTimeEnd: kotlin.String? = null, @Query("order_by") orderBy: kotlin.String? = "-created_at"): kotlin.collections.List<ApiPullRequest>
 
     /**
      * GET {repo}/-/pull-in-batch
@@ -425,7 +425,7 @@ interface PullsApi {
      * @return [kotlin.collections.List<ApiPullRequestInfo>]
      */
     @GET("{repo}/-/pull-in-batch")
-    suspend fun listPullsByNumbers(@Path("repo") repo: kotlin.String, @Query("n") n: CSVParams): kotlin.collections.List<ApiPullRequestInfo>
+    suspend fun listPullsByNumbers(@Path("repo", encoded = true) repo: kotlin.String, @Query("n") n: CSVParams): kotlin.collections.List<ApiPullRequestInfo>
 
     /**
      * PUT {repo}/-/pulls/{number}/merge
@@ -443,7 +443,7 @@ interface PullsApi {
      * @return [ApiMergePullResponse]
      */
     @PUT("{repo}/-/pulls/{number}/merge")
-    suspend fun mergePull(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String, @Body mergePullRequestForm: ApiMergePullRequest): ApiMergePullResponse
+    suspend fun mergePull(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String, @Body mergePullRequestForm: ApiMergePullRequest): ApiMergePullResponse
 
     /**
      * PATCH {repo}/-/pulls/{number}
@@ -460,7 +460,7 @@ interface PullsApi {
      * @return [ApiPull]
      */
     @PATCH("{repo}/-/pulls/{number}")
-    suspend fun patchPull(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String, @Body updatePullRequestForm: ApiPatchPullRequest): ApiPull
+    suspend fun patchPull(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String, @Body updatePullRequestForm: ApiPatchPullRequest): ApiPull
 
     /**
      * PATCH {repo}/-/pulls/{number}/comments/{comment_id}
@@ -478,7 +478,7 @@ interface PullsApi {
      * @return [ApiPullRequestComment]
      */
     @PATCH("{repo}/-/pulls/{number}/comments/{comment_id}")
-    suspend fun patchPullComment(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String, @Path("comment_id") commentId: kotlin.Int, @Body patchPullCommentForm: ApiPatchPullCommentForm): ApiPullRequestComment
+    suspend fun patchPullComment(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String, @Path("comment_id") commentId: kotlin.Int, @Body patchPullCommentForm: ApiPatchPullCommentForm): ApiPullRequestComment
 
     /**
      * PATCH {repo}/-/pulls/{number}/reviews/{review_id}
@@ -496,7 +496,7 @@ interface PullsApi {
      * @return [ApiPullReview]
      */
     @PATCH("{repo}/-/pulls/{number}/reviews/{review_id}")
-    suspend fun patchPullReview(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String, @Path("review_id") reviewId: kotlin.Int, @Body patchPullCommentForm: ApiPatchPullReviewForm): ApiPullReview
+    suspend fun patchPullReview(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String, @Path("review_id") reviewId: kotlin.Int, @Body patchPullCommentForm: ApiPatchPullReviewForm): ApiPullReview
 
     /**
      * PATCH {repo}/-/pulls/{number}/reviews/{review_id}/comments/{review_comment_id}
@@ -514,7 +514,7 @@ interface PullsApi {
      * @return [ApiPullReviewComment]
      */
     @PATCH("{repo}/-/pulls/{number}/reviews/{review_id}/comments/{review_comment_id}")
-    suspend fun patchPullReviewComment(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String, @Path("review_id") reviewId: kotlin.Int, @Body patchPullReviewCommentForm: ApiPatchPullReviewCommentForm): ApiPullReviewComment
+    suspend fun patchPullReviewComment(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String, @Path("review_id") reviewId: kotlin.Int, @Body patchPullReviewCommentForm: ApiPatchPullReviewCommentForm): ApiPullReviewComment
 
     /**
      * POST {repo}/-/pulls
@@ -530,7 +530,7 @@ interface PullsApi {
      * @return [ApiPull]
      */
     @POST("{repo}/-/pulls")
-    suspend fun postPull(@Path("repo") repo: kotlin.String, @Body postPullForm: ApiPullCreationForm): ApiPull
+    suspend fun postPull(@Path("repo", encoded = true) repo: kotlin.String, @Body postPullForm: ApiPullCreationForm): ApiPull
 
     /**
      * POST {repo}/-/pulls/{number}/assignees
@@ -547,7 +547,7 @@ interface PullsApi {
      * @return [ApiPull]
      */
     @POST("{repo}/-/pulls/{number}/assignees")
-    suspend fun postPullAssignees(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String, @Body postPullAssigneesForm: ApiPostPullAssigneesForm): ApiPull
+    suspend fun postPullAssignees(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String, @Body postPullAssigneesForm: ApiPostPullAssigneesForm): ApiPull
 
     /**
      * POST {repo}/-/pulls/{number}/comments
@@ -564,7 +564,7 @@ interface PullsApi {
      * @return [ApiPullRequestComment]
      */
     @POST("{repo}/-/pulls/{number}/comments")
-    suspend fun postPullComment(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String, @Body postPullCommentForm: ApiPullCommentCreationForm): ApiPullRequestComment
+    suspend fun postPullComment(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String, @Body postPullCommentForm: ApiPullCommentCreationForm): ApiPullRequestComment
 
     /**
      * POST {repo}/-/pulls/{number}/labels
@@ -581,7 +581,7 @@ interface PullsApi {
      * @return [ApiLabel]
      */
     @POST("{repo}/-/pulls/{number}/labels")
-    suspend fun postPullLabels(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String, @Body postPullLabelsForm: ApiPostPullLabelsForm): ApiLabel
+    suspend fun postPullLabels(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String, @Body postPullLabelsForm: ApiPostPullLabelsForm): ApiLabel
 
     /**
      * POST {repo}/-/pulls/{number}/reviews/{review_id}/replies
@@ -599,7 +599,7 @@ interface PullsApi {
      * @return [ApiPullReviewComment]
      */
     @POST("{repo}/-/pulls/{number}/reviews/{review_id}/replies")
-    suspend fun postPullRequestReviewReply(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.Int, @Path("review_id") reviewId: kotlin.Int, @Body postPullRequestReviewReplyForm: ApiPostPullRequestReviewReplyForm): ApiPullReviewComment
+    suspend fun postPullRequestReviewReply(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.Int, @Path("review_id") reviewId: kotlin.Int, @Body postPullRequestReviewReplyForm: ApiPostPullRequestReviewReplyForm): ApiPullReviewComment
 
     /**
      * POST {repo}/-/pulls/{number}/reviews
@@ -617,7 +617,7 @@ interface PullsApi {
      * @return [Unit]
      */
     @POST("{repo}/-/pulls/{number}/reviews")
-    suspend fun postPullReview(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String, @Body postPullReviewForm: ApiPullReviewCreationForm)
+    suspend fun postPullReview(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String, @Body postPullReviewForm: ApiPullReviewCreationForm)
 
     /**
      * POST {repo}/-/pulls/{number}/reviewers
@@ -634,7 +634,7 @@ interface PullsApi {
      * @return [ApiPull]
      */
     @POST("{repo}/-/pulls/{number}/reviewers")
-    suspend fun postPullReviewers(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String, @Body postPullReviewersForm: ApiPostPullReviewersForm): ApiPull
+    suspend fun postPullReviewers(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String, @Body postPullReviewersForm: ApiPostPullReviewersForm): ApiPull
 
     /**
      * PUT {repo}/-/pulls/{number}/labels
@@ -651,7 +651,7 @@ interface PullsApi {
      * @return [ApiLabel]
      */
     @PUT("{repo}/-/pulls/{number}/labels")
-    suspend fun putPullLabels(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String, @Body putPullLabelsForm: ApiPutPullLabelsForm): ApiLabel
+    suspend fun putPullLabels(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String, @Body putPullLabelsForm: ApiPutPullLabelsForm): ApiLabel
 
     /**
      * POST {repo}/-/upload/files
@@ -665,7 +665,7 @@ interface PullsApi {
      * @return [DtoUploadAssetsResponse]
      */
     @POST("{repo}/-/upload/files")
-    suspend fun uploadFiles(@Path("repo") repo: kotlin.String, @Body request: DtoUploadRequestParams): DtoUploadAssetsResponse
+    suspend fun uploadFiles(@Path("repo", encoded = true) repo: kotlin.String, @Body request: DtoUploadRequestParams): DtoUploadAssetsResponse
 
     /**
      * POST {repo}/-/upload/imgs
@@ -679,6 +679,6 @@ interface PullsApi {
      * @return [DtoUploadAssetsResponse]
      */
     @POST("{repo}/-/upload/imgs")
-    suspend fun uploadImgs(@Path("repo") repo: kotlin.String, @Body request: DtoUploadRequestParams): DtoUploadAssetsResponse
+    suspend fun uploadImgs(@Path("repo", encoded = true) repo: kotlin.String, @Body request: DtoUploadRequestParams): DtoUploadAssetsResponse
 
 }

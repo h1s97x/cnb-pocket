@@ -52,7 +52,7 @@ interface IssuesApi {
      * @return [Unit]
      */
     @GET("{repo}/-/issues/{number}/assignees/{assignee}")
-    suspend fun canUserBeAssignedToIssue(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String, @Path("assignee") assignee: kotlin.String)
+    suspend fun canUserBeAssignedToIssue(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String, @Path("assignee") assignee: kotlin.String)
 
     /**
      * POST {repo}/-/issues
@@ -69,7 +69,7 @@ interface IssuesApi {
      * @return [ApiIssueDetail]
      */
     @POST("{repo}/-/issues")
-    suspend fun createIssue(@Path("repo") repo: kotlin.String, @Body postIssueForm: ApiPostIssueForm): ApiIssueDetail
+    suspend fun createIssue(@Path("repo", encoded = true) repo: kotlin.String, @Body postIssueForm: ApiPostIssueForm): ApiIssueDetail
 
     /**
      * DELETE {repo}/-/issues/{number}/assignees
@@ -87,7 +87,7 @@ interface IssuesApi {
      * @return [ApiIssueDetail]
      */
     @HTTP(method = "DELETE", path = "{repo}/-/issues/{number}/assignees", hasBody = true)
-    suspend fun deleteIssueAssignees(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String, @Body deleteIssueAssigneesForm: ApiDeleteIssueAssigneesForm): ApiIssueDetail
+    suspend fun deleteIssueAssignees(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String, @Body deleteIssueAssigneesForm: ApiDeleteIssueAssigneesForm): ApiIssueDetail
 
     /**
      * DELETE {repo}/-/issues/{number}/labels/{name}
@@ -105,7 +105,7 @@ interface IssuesApi {
      * @return [ApiLabel]
      */
     @DELETE("{repo}/-/issues/{number}/labels/{name}")
-    suspend fun deleteIssueLabel(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.Int, @Path("name") name: kotlin.String): ApiLabel
+    suspend fun deleteIssueLabel(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.Int, @Path("name") name: kotlin.String): ApiLabel
 
     /**
      * DELETE {repo}/-/issues/{number}/labels
@@ -122,7 +122,7 @@ interface IssuesApi {
      * @return [Unit]
      */
     @DELETE("{repo}/-/issues/{number}/labels")
-    suspend fun deleteIssueLabels(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.Int)
+    suspend fun deleteIssueLabels(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.Int)
 
     /**
      * DELETE {repo}/-/files/{filePath}
@@ -136,7 +136,7 @@ interface IssuesApi {
      * @return [Unit]
      */
     @DELETE("{repo}/-/files/{filePath}")
-    suspend fun deleteRepoFiles(@Path("repo") repo: kotlin.String, @Path("filePath") filePath: kotlin.String)
+    suspend fun deleteRepoFiles(@Path("repo", encoded = true) repo: kotlin.String, @Path("filePath") filePath: kotlin.String)
 
     /**
      * DELETE {repo}/-/imgs/{imgPath}
@@ -150,7 +150,7 @@ interface IssuesApi {
      * @return [Unit]
      */
     @DELETE("{repo}/-/imgs/{imgPath}")
-    suspend fun deleteRepoImgs(@Path("repo") repo: kotlin.String, @Path("imgPath") imgPath: kotlin.String)
+    suspend fun deleteRepoImgs(@Path("repo", encoded = true) repo: kotlin.String, @Path("imgPath") imgPath: kotlin.String)
 
     /**
      * GET {repo}/-/files/{filePath}
@@ -164,7 +164,7 @@ interface IssuesApi {
      * @return [Unit]
      */
     @GET("{repo}/-/files/{filePath}")
-    suspend fun getFiles(@Path("repo") repo: kotlin.String, @Path("filePath") filePath: kotlin.String)
+    suspend fun getFiles(@Path("repo", encoded = true) repo: kotlin.String, @Path("filePath") filePath: kotlin.String)
 
     /**
      * GET {repo}/-/imgs/{imgPath}
@@ -178,7 +178,7 @@ interface IssuesApi {
      * @return [Unit]
      */
     @GET("{repo}/-/imgs/{imgPath}")
-    suspend fun getImgs(@Path("repo") repo: kotlin.String, @Path("imgPath") imgPath: kotlin.String)
+    suspend fun getImgs(@Path("repo", encoded = true) repo: kotlin.String, @Path("imgPath") imgPath: kotlin.String)
 
     /**
      * GET {repo}/-/issues/{number}
@@ -194,7 +194,7 @@ interface IssuesApi {
      * @return [ApiIssueDetail]
      */
     @GET("{repo}/-/issues/{number}")
-    suspend fun getIssue(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.Int): ApiIssueDetail
+    suspend fun getIssue(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.Int): ApiIssueDetail
 
     /**
      * GET {repo}/-/issues/{number}/comments/{comment_id}
@@ -211,7 +211,7 @@ interface IssuesApi {
      * @return [ApiIssueComment]
      */
     @GET("{repo}/-/issues/{number}/comments/{comment_id}")
-    suspend fun getIssueComment(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.Int, @Path("comment_id") commentId: kotlin.Int): ApiIssueComment
+    suspend fun getIssueComment(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.Int, @Path("comment_id") commentId: kotlin.Int): ApiIssueComment
 
     /**
      * GET {repo}/-/files/issues/{file_path}
@@ -225,7 +225,7 @@ interface IssuesApi {
      * @return [Unit]
      */
     @GET("{repo}/-/files/issues/{file_path}")
-    suspend fun getIssueFiles(@Path("repo") repo: kotlin.String, @Path("file_path") filePath: kotlin.String)
+    suspend fun getIssueFiles(@Path("repo", encoded = true) repo: kotlin.String, @Path("file_path") filePath: kotlin.String)
 
     /**
      * GET {repo}/-/imgs/issues/{img_path}
@@ -239,7 +239,7 @@ interface IssuesApi {
      * @return [Unit]
      */
     @GET("{repo}/-/imgs/issues/{img_path}")
-    suspend fun getIssueImgs(@Path("repo") repo: kotlin.String, @Path("img_path") imgPath: kotlin.String)
+    suspend fun getIssueImgs(@Path("repo", encoded = true) repo: kotlin.String, @Path("img_path") imgPath: kotlin.String)
 
     /**
      * GET {repo}/-/issues/{number}/property
@@ -257,7 +257,7 @@ interface IssuesApi {
      * @return [kotlin.collections.List<ApiIssueProperty>]
      */
     @GET("{repo}/-/issues/{number}/property")
-    suspend fun getIssueProperties(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.Int, @Query("key") key: kotlin.String? = null): kotlin.collections.List<ApiIssueProperty>
+    suspend fun getIssueProperties(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.Int, @Query("key") key: kotlin.String? = null): kotlin.collections.List<ApiIssueProperty>
 
     /**
      * GET {repo}/-/issues/{number}/revisions/{revision_id}
@@ -274,7 +274,7 @@ interface IssuesApi {
      * @return [ApiBodyRevisionDetail]
      */
     @GET("{repo}/-/issues/{number}/revisions/{revision_id}")
-    suspend fun getIssueRevision(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.Int, @Path("revision_id") revisionId: kotlin.String): ApiBodyRevisionDetail
+    suspend fun getIssueRevision(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.Int, @Path("revision_id") revisionId: kotlin.String): ApiBodyRevisionDetail
 
     /**
      * GET {repo}/-/issues/batch
@@ -291,7 +291,7 @@ interface IssuesApi {
      * @return [kotlin.collections.List<ApiIssue>]
      */
     @GET("{repo}/-/issues/batch")
-    suspend fun getIssuesInBatch(@Path("repo") repo: kotlin.String, @Query("numbers") numbers: CSVParams): kotlin.collections.List<ApiIssue>
+    suspend fun getIssuesInBatch(@Path("repo", encoded = true) repo: kotlin.String, @Query("numbers") numbers: CSVParams): kotlin.collections.List<ApiIssue>
 
     /**
      * GET {repo}/-/issues/{number}/activities
@@ -309,7 +309,7 @@ interface IssuesApi {
      * @return [kotlin.collections.List<ApiIssueActivity>]
      */
     @GET("{repo}/-/issues/{number}/activities")
-    suspend fun listIssueActivities(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.Int, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<ApiIssueActivity>
+    suspend fun listIssueActivities(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.Int, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<ApiIssueActivity>
 
     /**
      * GET {repo}/-/issues/{number}/activities/latest/{id}
@@ -326,7 +326,7 @@ interface IssuesApi {
      * @return [kotlin.collections.List<ApiIssueActivity>]
      */
     @GET("{repo}/-/issues/{number}/activities/latest/{id}")
-    suspend fun listIssueActivitiesLatest(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.Int, @Path("id") id: kotlin.Int): kotlin.collections.List<ApiIssueActivity>
+    suspend fun listIssueActivitiesLatest(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.Int, @Path("id") id: kotlin.Int): kotlin.collections.List<ApiIssueActivity>
 
     /**
      * GET {repo}/-/issues/{number}/assignees
@@ -342,7 +342,7 @@ interface IssuesApi {
      * @return [kotlin.collections.List<ApiUserInfo>]
      */
     @GET("{repo}/-/issues/{number}/assignees")
-    suspend fun listIssueAssignees(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String): kotlin.collections.List<ApiUserInfo>
+    suspend fun listIssueAssignees(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String): kotlin.collections.List<ApiUserInfo>
 
     /**
      * GET {repo}/-/issues/{number}/comments
@@ -361,7 +361,7 @@ interface IssuesApi {
      * @return [kotlin.collections.List<ApiIssueComment>]
      */
     @GET("{repo}/-/issues/{number}/comments")
-    suspend fun listIssueComments(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.Int, @Query("sort") sort: kotlin.String? = "created", @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<ApiIssueComment>
+    suspend fun listIssueComments(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.Int, @Query("sort") sort: kotlin.String? = "created", @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<ApiIssueComment>
 
     /**
      * GET {repo}/-/issues/{number}/labels
@@ -379,7 +379,7 @@ interface IssuesApi {
      * @return [kotlin.collections.List<ApiLabel>]
      */
     @GET("{repo}/-/issues/{number}/labels")
-    suspend fun listIssueLabels(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.Int, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<ApiLabel>
+    suspend fun listIssueLabels(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.Int, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10): kotlin.collections.List<ApiLabel>
 
     /**
      * GET {repo}/-/issues/{number}/revisions
@@ -395,7 +395,7 @@ interface IssuesApi {
      * @return [kotlin.collections.List<ApiBodyRevision>]
      */
     @GET("{repo}/-/issues/{number}/revisions")
-    suspend fun listIssueRevisions(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.Int): kotlin.collections.List<ApiBodyRevision>
+    suspend fun listIssueRevisions(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.Int): kotlin.collections.List<ApiBodyRevision>
 
     /**
      * GET {repo}/-/issues
@@ -427,7 +427,7 @@ interface IssuesApi {
      * @return [kotlin.collections.List<ApiIssue>]
      */
     @GET("{repo}/-/issues")
-    suspend fun listIssues(@Path("repo") repo: kotlin.String, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10, @Query("state") state: kotlin.String? = null, @Query("keyword") keyword: kotlin.String? = null, @Query("priority") priority: kotlin.String? = null, @Query("labels") labels: kotlin.String? = null, @Query("labels_operator") labelsOperator: kotlin.String? = "contains_any", @Query("authors") authors: kotlin.String? = null, @Query("assignees") assignees: kotlin.String? = null, @Query("closers") closers: kotlin.String? = null, @Query("updated_time_begin") updatedTimeBegin: kotlin.String? = null, @Query("updated_time_end") updatedTimeEnd: kotlin.String? = null, @Query("close_time_begin") closeTimeBegin: kotlin.String? = null, @Query("close_time_end") closeTimeEnd: kotlin.String? = null, @Query("created_time_begin") createdTimeBegin: kotlin.String? = null, @Query("created_time_end") createdTimeEnd: kotlin.String? = null, @Query("order_by") orderBy: kotlin.String? = null): kotlin.collections.List<ApiIssue>
+    suspend fun listIssues(@Path("repo", encoded = true) repo: kotlin.String, @Query("page") page: kotlin.Int? = 1, @Query("page_size") pageSize: kotlin.Int? = 10, @Query("state") state: kotlin.String? = null, @Query("keyword") keyword: kotlin.String? = null, @Query("priority") priority: kotlin.String? = null, @Query("labels") labels: kotlin.String? = null, @Query("labels_operator") labelsOperator: kotlin.String? = "contains_any", @Query("authors") authors: kotlin.String? = null, @Query("assignees") assignees: kotlin.String? = null, @Query("closers") closers: kotlin.String? = null, @Query("updated_time_begin") updatedTimeBegin: kotlin.String? = null, @Query("updated_time_end") updatedTimeEnd: kotlin.String? = null, @Query("close_time_begin") closeTimeBegin: kotlin.String? = null, @Query("close_time_end") closeTimeEnd: kotlin.String? = null, @Query("created_time_begin") createdTimeBegin: kotlin.String? = null, @Query("created_time_end") createdTimeEnd: kotlin.String? = null, @Query("order_by") orderBy: kotlin.String? = null): kotlin.collections.List<ApiIssue>
 
     /**
      * GET {repo}/-/property/invisible
@@ -445,7 +445,7 @@ interface IssuesApi {
      * @return [kotlin.collections.List<ApiRepoProperty>]
      */
     @GET("{repo}/-/property/invisible")
-    suspend fun listRepoInvisibleProperties(@Path("repo") repo: kotlin.String, @Query("page") page: kotlin.Int? = null, @Query("page_size") pageSize: kotlin.Int? = null, @Query("keyword") keyword: kotlin.String? = null): kotlin.collections.List<ApiRepoProperty>
+    suspend fun listRepoInvisibleProperties(@Path("repo", encoded = true) repo: kotlin.String, @Query("page") page: kotlin.Int? = null, @Query("page_size") pageSize: kotlin.Int? = null, @Query("keyword") keyword: kotlin.String? = null): kotlin.collections.List<ApiRepoProperty>
 
     /**
      * GET {repo}/-/property
@@ -460,7 +460,7 @@ interface IssuesApi {
      * @return [kotlin.collections.List<ApiRepoProperty>]
      */
     @GET("{repo}/-/property")
-    suspend fun listRepoVisibleProperties(@Path("repo") repo: kotlin.String): kotlin.collections.List<ApiRepoProperty>
+    suspend fun listRepoVisibleProperties(@Path("repo", encoded = true) repo: kotlin.String): kotlin.collections.List<ApiRepoProperty>
 
     /**
      * GET user/issues
@@ -506,7 +506,7 @@ interface IssuesApi {
      * @return [ApiIssueDetail]
      */
     @PATCH("{repo}/-/issues/{number}/assignees")
-    suspend fun patchIssueAssignees(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String, @Body patchIssueAssigneesForm: ApiPatchIssueAssigneesForm): ApiIssueDetail
+    suspend fun patchIssueAssignees(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String, @Body patchIssueAssigneesForm: ApiPatchIssueAssigneesForm): ApiIssueDetail
 
     /**
      * PATCH {repo}/-/issues/{number}/comments/{comment_id}
@@ -524,7 +524,7 @@ interface IssuesApi {
      * @return [ApiIssueComment]
      */
     @PATCH("{repo}/-/issues/{number}/comments/{comment_id}")
-    suspend fun patchIssueComment(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.Int, @Path("comment_id") commentId: kotlin.Int, @Body patchIssueCommentForm: ApiPatchIssueCommentForm): ApiIssueComment
+    suspend fun patchIssueComment(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.Int, @Path("comment_id") commentId: kotlin.Int, @Body patchIssueCommentForm: ApiPatchIssueCommentForm): ApiIssueComment
 
     /**
      * POST {repo}/-/issues/asset-groups
@@ -540,7 +540,7 @@ interface IssuesApi {
      * @return [ApiAssetGroup]
      */
     @POST("{repo}/-/issues/asset-groups")
-    suspend fun postAssetGroup(@Path("repo") repo: kotlin.String, @Body postIssueAssetGroupForm: ApiPostAssetGroupForm): ApiAssetGroup
+    suspend fun postAssetGroup(@Path("repo", encoded = true) repo: kotlin.String, @Body postIssueAssetGroupForm: ApiPostAssetGroupForm): ApiAssetGroup
 
     /**
      * POST {repo}/-/issues/{number}/assignees
@@ -558,7 +558,7 @@ interface IssuesApi {
      * @return [ApiIssueDetail]
      */
     @POST("{repo}/-/issues/{number}/assignees")
-    suspend fun postIssueAssignees(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.String, @Body postIssueAssigneesForm: ApiPostIssueAssigneesForm): ApiIssueDetail
+    suspend fun postIssueAssignees(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.String, @Body postIssueAssigneesForm: ApiPostIssueAssigneesForm): ApiIssueDetail
 
     /**
      * POST {repo}/-/issues/{number}/comments
@@ -575,7 +575,7 @@ interface IssuesApi {
      * @return [ApiIssueComment]
      */
     @POST("{repo}/-/issues/{number}/comments")
-    suspend fun postIssueComment(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.Int, @Body postIssueCommentForm: ApiPostIssueCommentForm): ApiIssueComment
+    suspend fun postIssueComment(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.Int, @Body postIssueCommentForm: ApiPostIssueCommentForm): ApiIssueComment
 
     /**
      * POST {repo}/-/issues/{number}/comment-file-asset-upload-url
@@ -592,7 +592,7 @@ interface IssuesApi {
      * @return [ApiIssueAssetUploadURL]
      */
     @POST("{repo}/-/issues/{number}/comment-file-asset-upload-url")
-    suspend fun postIssueCommentFileAssetUploadURL(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.Int, @Body postIssueUploadUrlForm: ApiPostIssueAssetUploadURLForm): ApiIssueAssetUploadURL
+    suspend fun postIssueCommentFileAssetUploadURL(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.Int, @Body postIssueUploadUrlForm: ApiPostIssueAssetUploadURLForm): ApiIssueAssetUploadURL
 
     /**
      * POST {repo}/-/issues/{number}/comment-image-asset-upload-url
@@ -609,7 +609,7 @@ interface IssuesApi {
      * @return [ApiIssueAssetUploadURL]
      */
     @POST("{repo}/-/issues/{number}/comment-image-asset-upload-url")
-    suspend fun postIssueCommentImageAssetUploadURL(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.Int, @Body postIssueUploadUrlForm: ApiPostIssueAssetUploadURLForm): ApiIssueAssetUploadURL
+    suspend fun postIssueCommentImageAssetUploadURL(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.Int, @Body postIssueUploadUrlForm: ApiPostIssueAssetUploadURLForm): ApiIssueAssetUploadURL
 
     /**
      * POST {repo}/-/issues/asset-groups/{asset_group_id}/file-asset-upload-url
@@ -626,7 +626,7 @@ interface IssuesApi {
      * @return [ApiIssueAssetUploadURL]
      */
     @POST("{repo}/-/issues/asset-groups/{asset_group_id}/file-asset-upload-url")
-    suspend fun postIssueFileAssetUploadURL(@Path("repo") repo: kotlin.String, @Path("asset_group_id") assetGroupId: kotlin.String, @Body postIssueUploadUrlForm: ApiPostIssueAssetUploadURLForm): ApiIssueAssetUploadURL
+    suspend fun postIssueFileAssetUploadURL(@Path("repo", encoded = true) repo: kotlin.String, @Path("asset_group_id") assetGroupId: kotlin.String, @Body postIssueUploadUrlForm: ApiPostIssueAssetUploadURLForm): ApiIssueAssetUploadURL
 
     /**
      * POST {repo}/-/issues/asset-groups/{asset_group_id}/image-asset-upload-url
@@ -643,7 +643,7 @@ interface IssuesApi {
      * @return [ApiIssueAssetUploadURL]
      */
     @POST("{repo}/-/issues/asset-groups/{asset_group_id}/image-asset-upload-url")
-    suspend fun postIssueImageAssetUploadURL(@Path("repo") repo: kotlin.String, @Path("asset_group_id") assetGroupId: kotlin.String, @Body postIssueUploadUrlForm: ApiPostIssueAssetUploadURLForm): ApiIssueAssetUploadURL
+    suspend fun postIssueImageAssetUploadURL(@Path("repo", encoded = true) repo: kotlin.String, @Path("asset_group_id") assetGroupId: kotlin.String, @Body postIssueUploadUrlForm: ApiPostIssueAssetUploadURLForm): ApiIssueAssetUploadURL
 
     /**
      * POST {repo}/-/issues/{number}/labels
@@ -661,7 +661,7 @@ interface IssuesApi {
      * @return [ApiLabel]
      */
     @POST("{repo}/-/issues/{number}/labels")
-    suspend fun postIssueLabels(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.Int, @Body postIssueLabelsForm: ApiPostIssueLabelsForm): ApiLabel
+    suspend fun postIssueLabels(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.Int, @Body postIssueLabelsForm: ApiPostIssueLabelsForm): ApiLabel
 
     /**
      * PUT {repo}/-/issues/{number}/labels
@@ -679,7 +679,7 @@ interface IssuesApi {
      * @return [ApiLabel]
      */
     @PUT("{repo}/-/issues/{number}/labels")
-    suspend fun putIssueLabels(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.Int, @Body putIssueLabelsForm: ApiPutIssueLabelsForm): ApiLabel
+    suspend fun putIssueLabels(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.Int, @Body putIssueLabelsForm: ApiPutIssueLabelsForm): ApiLabel
 
     /**
      * PATCH {repo}/-/issues/{number}
@@ -697,7 +697,7 @@ interface IssuesApi {
      * @return [ApiIssueDetail]
      */
     @PATCH("{repo}/-/issues/{number}")
-    suspend fun updateIssue(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.Int, @Body patchIssueForm: ApiPatchIssueForm): ApiIssueDetail
+    suspend fun updateIssue(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.Int, @Body patchIssueForm: ApiPatchIssueForm): ApiIssueDetail
 
     /**
      * PATCH {repo}/-/issues/{number}/property
@@ -715,6 +715,6 @@ interface IssuesApi {
      * @return [ApiIssuePropertyUpdateResult]
      */
     @PATCH("{repo}/-/issues/{number}/property")
-    suspend fun updateIssueProperties(@Path("repo") repo: kotlin.String, @Path("number") number: kotlin.Int, @Body issuePropertiesForm: OpenapiIssuePropertiesForm): ApiIssuePropertyUpdateResult
+    suspend fun updateIssueProperties(@Path("repo", encoded = true) repo: kotlin.String, @Path("number") number: kotlin.Int, @Body issuePropertiesForm: OpenapiIssuePropertiesForm): ApiIssuePropertyUpdateResult
 
 }

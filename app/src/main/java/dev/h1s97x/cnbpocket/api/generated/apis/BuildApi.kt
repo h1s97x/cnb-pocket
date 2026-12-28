@@ -32,7 +32,7 @@ interface BuildApi {
      * @return [DtoBuildCommonResult]
      */
     @POST("{repo}/-/build/crontab/sync/{branch}")
-    suspend fun buildCrontabSync(@Path("repo") repo: kotlin.String, @Path("branch") branch: kotlin.String): DtoBuildCommonResult
+    suspend fun buildCrontabSync(@Path("repo", encoded = true) repo: kotlin.String, @Path("branch") branch: kotlin.String): DtoBuildCommonResult
 
     /**
      * DELETE {repo}/-/build/logs/{sn}
@@ -46,7 +46,7 @@ interface BuildApi {
      * @return [DtoBuildCommonResult]
      */
     @DELETE("{repo}/-/build/logs/{sn}")
-    suspend fun buildLogsDelete(@Path("repo") repo: kotlin.String, @Path("sn") sn: kotlin.String): DtoBuildCommonResult
+    suspend fun buildLogsDelete(@Path("repo", encoded = true) repo: kotlin.String, @Path("sn") sn: kotlin.String): DtoBuildCommonResult
 
     /**
      * GET {repo}/-/build/runner/download/log/{pipelineId}
@@ -61,7 +61,7 @@ interface BuildApi {
      * @return [Unit]
      */
     @GET("{repo}/-/build/runner/download/log/{pipelineId}")
-    suspend fun buildRunnerDownloadLog(@Path("repo") repo: kotlin.String, @Path("pipelineId") pipelineId: kotlin.String)
+    suspend fun buildRunnerDownloadLog(@Path("repo", encoded = true) repo: kotlin.String, @Path("pipelineId") pipelineId: kotlin.String)
 
     /**
      * GET {repo}/-/build/logs/ai-audit/{sn}/{pipelineId}
@@ -76,7 +76,7 @@ interface BuildApi {
      * @return [DtoBuildAiAuditResult]
      */
     @GET("{repo}/-/build/logs/ai-audit/{sn}/{pipelineId}")
-    suspend fun getBuildAiAudit(@Path("repo") repo: kotlin.String, @Path("sn") sn: kotlin.String, @Path("pipelineId") pipelineId: kotlin.String): DtoBuildAiAuditResult
+    suspend fun getBuildAiAudit(@Path("repo", encoded = true) repo: kotlin.String, @Path("sn") sn: kotlin.String, @Path("pipelineId") pipelineId: kotlin.String): DtoBuildAiAuditResult
 
     /**
      * GET {repo}/-/build/logs/ai-request/{sn}/{pipelineId}/{page}
@@ -92,7 +92,7 @@ interface BuildApi {
      * @return [DtoBuildAiRequestResult]
      */
     @GET("{repo}/-/build/logs/ai-request/{sn}/{pipelineId}/{page}")
-    suspend fun getBuildAiRequest(@Path("repo") repo: kotlin.String, @Path("sn") sn: kotlin.String, @Path("pipelineId") pipelineId: kotlin.String, @Path("page") page: kotlin.Int): DtoBuildAiRequestResult
+    suspend fun getBuildAiRequest(@Path("repo", encoded = true) repo: kotlin.String, @Path("sn") sn: kotlin.String, @Path("pipelineId") pipelineId: kotlin.String, @Path("page") page: kotlin.Int): DtoBuildAiRequestResult
 
     /**
      * GET {repo}/-/build/logs/ai-request-detail/{sn}/{pipelineId}/{requestId}
@@ -108,7 +108,7 @@ interface BuildApi {
      * @return [DtoBuildAiRequestDetailResult]
      */
     @GET("{repo}/-/build/logs/ai-request-detail/{sn}/{pipelineId}/{requestId}")
-    suspend fun getBuildAiRequestDetail(@Path("repo") repo: kotlin.String, @Path("sn") sn: kotlin.String, @Path("pipelineId") pipelineId: kotlin.String, @Path("requestId") requestId: kotlin.String): DtoBuildAiRequestDetailResult
+    suspend fun getBuildAiRequestDetail(@Path("repo", encoded = true) repo: kotlin.String, @Path("sn") sn: kotlin.String, @Path("pipelineId") pipelineId: kotlin.String, @Path("requestId") requestId: kotlin.String): DtoBuildAiRequestDetailResult
 
     /**
      * GET {repo}/-/build/logs
@@ -134,7 +134,7 @@ interface BuildApi {
      * @return [DtoBuildLogsResult]
      */
     @GET("{repo}/-/build/logs")
-    suspend fun getBuildLogs(@Path("repo") repo: kotlin.String, @Query("createTime") createTime: kotlin.String? = null, @Query("endTime") endTime: kotlin.String? = null, @Query("event") event: kotlin.String? = null, @Query("page") page: kotlin.Int? = null, @Query("page_size") pageSize: kotlin.Int? = null, @Query("sha") sha: kotlin.String? = null, @Query("sn") sn: kotlin.String? = null, @Query("sourceRef") sourceRef: kotlin.String? = null, @Query("status") status: kotlin.String? = null, @Query("targetRef") targetRef: kotlin.String? = null, @Query("title") title: kotlin.String? = null, @Query("userId") userId: kotlin.String? = null, @Query("userName") userName: kotlin.String? = null): DtoBuildLogsResult
+    suspend fun getBuildLogs(@Path("repo", encoded = true) repo: kotlin.String, @Query("createTime") createTime: kotlin.String? = null, @Query("endTime") endTime: kotlin.String? = null, @Query("event") event: kotlin.String? = null, @Query("page") page: kotlin.Int? = null, @Query("page_size") pageSize: kotlin.Int? = null, @Query("sha") sha: kotlin.String? = null, @Query("sn") sn: kotlin.String? = null, @Query("sourceRef") sourceRef: kotlin.String? = null, @Query("status") status: kotlin.String? = null, @Query("targetRef") targetRef: kotlin.String? = null, @Query("title") title: kotlin.String? = null, @Query("userId") userId: kotlin.String? = null, @Query("userName") userName: kotlin.String? = null): DtoBuildLogsResult
 
     /**
      * GET {repo}/-/build/logs/stage/{sn}/{pipelineId}/{stageId}
@@ -150,7 +150,7 @@ interface BuildApi {
      * @return [DtoBuildStageResult]
      */
     @GET("{repo}/-/build/logs/stage/{sn}/{pipelineId}/{stageId}")
-    suspend fun getBuildStage(@Path("repo") repo: kotlin.String, @Path("sn") sn: kotlin.String, @Path("pipelineId") pipelineId: kotlin.String, @Path("stageId") stageId: kotlin.String): DtoBuildStageResult
+    suspend fun getBuildStage(@Path("repo", encoded = true) repo: kotlin.String, @Path("sn") sn: kotlin.String, @Path("pipelineId") pipelineId: kotlin.String, @Path("stageId") stageId: kotlin.String): DtoBuildStageResult
 
     /**
      * GET {repo}/-/build/status/{sn}
@@ -164,7 +164,7 @@ interface BuildApi {
      * @return [DtoBuildStatusResult]
      */
     @GET("{repo}/-/build/status/{sn}")
-    suspend fun getBuildStatus(@Path("repo") repo: kotlin.String, @Path("sn") sn: kotlin.String): DtoBuildStatusResult
+    suspend fun getBuildStatus(@Path("repo", encoded = true) repo: kotlin.String, @Path("sn") sn: kotlin.String): DtoBuildStatusResult
 
     /**
      * POST {repo}/-/npc/start
@@ -178,7 +178,7 @@ interface BuildApi {
      * @return [DtoBuildResult]
      */
     @POST("{repo}/-/npc/start")
-    suspend fun npcStart(@Path("repo") repo: kotlin.String, @Body request: DtoStartNpcReq): DtoBuildResult
+    suspend fun npcStart(@Path("repo", encoded = true) repo: kotlin.String, @Body request: DtoStartNpcReq): DtoBuildResult
 
     /**
      * POST {repo}/-/build/start
@@ -192,7 +192,7 @@ interface BuildApi {
      * @return [DtoBuildResult]
      */
     @POST("{repo}/-/build/start")
-    suspend fun startBuild(@Path("repo") repo: kotlin.String, @Body request: DtoStartBuildReq): DtoBuildResult
+    suspend fun startBuild(@Path("repo", encoded = true) repo: kotlin.String, @Body request: DtoStartBuildReq): DtoBuildResult
 
     /**
      * POST {repo}/-/build/stop/{sn}
@@ -206,6 +206,6 @@ interface BuildApi {
      * @return [DtoBuildResult]
      */
     @POST("{repo}/-/build/stop/{sn}")
-    suspend fun stopBuild(@Path("repo") repo: kotlin.String, @Path("sn") sn: kotlin.String): DtoBuildResult
+    suspend fun stopBuild(@Path("repo", encoded = true) repo: kotlin.String, @Path("sn") sn: kotlin.String): DtoBuildResult
 
 }

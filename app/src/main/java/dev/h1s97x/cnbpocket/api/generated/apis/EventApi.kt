@@ -21,6 +21,6 @@ interface EventApi {
      * @return [Unit]
      */
     @GET("events/{repo}/-/{date}")
-    suspend fun getEvents(@Path("repo") repo: kotlin.String, @Path("date") date: kotlin.String)
+    suspend fun getEvents(@Path("repo", encoded = true) repo: kotlin.String, @Path("date") date: kotlin.String)
 
 }
