@@ -26,6 +26,7 @@ import dev.h1s97x.cnbpocket.ui.build.BuildDetailScreen
 import dev.h1s97x.cnbpocket.ui.build.BuildListScreen
 import dev.h1s97x.cnbpocket.ui.download.DownloadsScreen
 import dev.h1s97x.cnbpocket.ui.home.HomeScreen
+import dev.h1s97x.cnbpocket.ui.org.AdminScreen
 import dev.h1s97x.cnbpocket.ui.org.OrgHubScreen
 import dev.h1s97x.cnbpocket.data.repo.PublicRepoRepository
 import dev.h1s97x.cnbpocket.ui.explore.ExploreScreen
@@ -75,6 +76,7 @@ object Route {
     const val ACCOUNT_INFO = "account-info"
     const val WORKSPACES = "workspaces"
     const val ORG_HUB = "org-hub?slug={slug}"
+    const val ADMIN = "admin"
     const val ISSUE_COLLAB = "repository/{repo}/collab/{type}/{number}"
     const val CREATE_PULL = "repository/{repo}/create-pull"
     const val GIT_COMMITS = "repository/{repo}/commits"
@@ -423,6 +425,14 @@ fun AppNavHost(
                         orgs = container.orgs,
                         insights = container.insights,
                         initialSlug = entry.arguments?.getString("slug").orEmpty(),
+                        onOpenAdmin = { nav.navigate(Route.ADMIN) },
+                        onBack = { nav.popBackStack() },
+                    )
+                }
+                composable(Route.ADMIN) {
+                    AdminScreen(
+                        session = activeSession,
+                        admin = container.admin,
                         onBack = { nav.popBackStack() },
                     )
                 }

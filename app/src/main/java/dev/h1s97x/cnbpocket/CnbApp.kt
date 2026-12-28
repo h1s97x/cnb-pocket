@@ -19,6 +19,7 @@ import dev.h1s97x.cnbpocket.data.repo.ActivityRepository
 import dev.h1s97x.cnbpocket.data.repo.AuthRepository
 import dev.h1s97x.cnbpocket.data.repo.DownloadManager
 import dev.h1s97x.cnbpocket.data.repo.FeedRepository
+import dev.h1s97x.cnbpocket.data.repo.GeneratedAdminRepository
 import dev.h1s97x.cnbpocket.data.repo.GeneratedInsightRepository
 import dev.h1s97x.cnbpocket.data.repo.GeneratedOrgRepository
 import dev.h1s97x.cnbpocket.data.repo.GeneratedPlatformRepository
@@ -71,4 +72,5 @@ class AppContainer(app: Application) {
     val platform = GeneratedPlatformRepository(clients)
     val orgs = GeneratedOrgRepository(clients)
     val insights = GeneratedInsightRepository(clients)
+    val admin = GeneratedAdminRepository(clients)
 }

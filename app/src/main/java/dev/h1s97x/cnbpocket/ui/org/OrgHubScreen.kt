@@ -101,6 +101,7 @@ internal fun OrgHubScreen(
     orgs: GeneratedOrgRepository,
     insights: GeneratedInsightRepository,
     initialSlug: String,
+    onOpenAdmin: () -> Unit,
     onBack: () -> Unit,
     viewModel: OrgHubViewModel = viewModel(factory = viewModelFactory {
         initializer { OrgHubViewModel(session, orgs, insights) }
@@ -118,6 +119,7 @@ internal fun OrgHubScreen(
             navigationIcon = { IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
             } },
+            actions = { androidx.compose.material3.TextButton(onClick = onOpenAdmin) { Text("管理") } },
         )
     }) { padding ->
         Column(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
