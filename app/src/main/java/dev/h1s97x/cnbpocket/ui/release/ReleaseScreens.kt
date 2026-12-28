@@ -73,6 +73,7 @@ fun ReleaseListScreen(
     repositories: RepoRepository,
     onBack: () -> Unit,
     onOpenRelease: (String) -> Unit,
+    onOpenLatestRelease: (() -> Unit)? = null,
     viewModel: ReleaseListViewModel = viewModel(factory = viewModelFactory {
         initializer { ReleaseListViewModel(session, repoPath, repositories) }
     }),
@@ -89,6 +90,9 @@ fun ReleaseListScreen(
                     }
                 },
                 actions = {
+                    if (onOpenLatestRelease != null) {
+                        androidx.compose.material3.TextButton(onClick = onOpenLatestRelease) { Text("最新") }
+                    }
                     IconButton(onClick = viewModel::refresh) {
                         Icon(Icons.Default.Refresh, contentDescription = "刷新")
                     }

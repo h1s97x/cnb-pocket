@@ -1,6 +1,8 @@
 package dev.h1s97x.cnbpocket.ui.nav
 
 import android.net.Uri
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +32,8 @@ import dev.h1s97x.cnbpocket.ui.explore.GuestExploreScreen
 import dev.h1s97x.cnbpocket.ui.explore.GuestPublicRepoScreen
 import dev.h1s97x.cnbpocket.ui.login.LoginScreen
 import dev.h1s97x.cnbpocket.ui.pull.PullDetailScreen
+import dev.h1s97x.cnbpocket.ui.repository.BuildTriggerScreen
+import dev.h1s97x.cnbpocket.ui.repository.GitCommitsScreen
 import dev.h1s97x.cnbpocket.ui.repository.RepositoryScreen
 import dev.h1s97x.cnbpocket.ui.repository.RepositoryTab
 import dev.h1s97x.cnbpocket.ui.release.ReleaseDetailScreen
@@ -71,6 +75,9 @@ object Route {
     const val WORKSPACES = "workspaces"
     const val ISSUE_COLLAB = "repository/{repo}/collab/{type}/{number}"
     const val CREATE_PULL = "repository/{repo}/create-pull"
+    const val GIT_COMMITS = "repository/{repo}/commits"
+    const val BUILD_CONTROL = "repository/{repo}/build-control"
+    const val LATEST_RELEASE = "repository/{repo}/latest-release"
     const val ABOUT = "about"
     const val PUBLIC_REPO = "public-repo/{repo}"
 
@@ -359,6 +366,51 @@ fun AppNavHost(
                         },
                     )
                 }
+                composable(
+                    route = Route.GIT_COMMITS,
+                    arguments = listOf(navArgument("repo") { type = NavType.StringType }),
+                ) { entry ->
+                    GitCommitsScreen(
+                        session = activeSession,
+                        repoPath = entry.arguments?.getString("repo").orEmpty(),
+                        platform = container.platform,
+                        onBack = { nav.popBackStack() },
+                    )
+                }
+                composable(
+                    route = Route.BUILD_CONTROL,
+                    arguments = listOf(navArgument("repo") { type = NavType.StringType }),
+                ) { entry ->
+                    BuildTriggerScreen(
+                        session = activeSession,
+                        repoPath = entry.arguments?.getString("repo").orEmpty(),
+                        platform = container.platform,
+                        onBack = { nav.popBackStack() },
+                    )
+                }
+                composable(
+                    route = Route.LATEST_RELEASE,
+                    arguments = listOf(navArgument("repo") { type = NavType.StringType }),
+                ) { entry ->
+                    val repo = entry.arguments?.getString("repo").orEmpty()
+                    LaunchedEffect(repo) {
+                        runCatching { container.platform.latestRelease(activeSession, repo).id }
+                            .onSuccess { id ->
+                                if (id != null) {
+                                    nav.navigate(Route.releaseDetail(repo, id)) {
+                                        popUpTo(Route.LATEST_RELEASE) { inclusive = true }
+                                    }
+                                } else {
+                                    nav.popBackStack()
+                                }
+                            }
+                            .onFailure { nav.popBackStack() }
+                    }
+                    androidx.compose.foundation.layout.Box(
+                        Modifier.fillMaxSize(),
+                        contentAlignment = androidx.compose.ui.Alignment.Center,
+                    ) { androidx.compose.material3.CircularProgressIndicator() }
+                }
                 composable(Route.DOWNLOADS) {
                     if (username == null) {
                         IdentityRequiredScreen("下载", container.auth, onBack = { nav.popBackStack() })
@@ -396,6 +448,7 @@ fun AppNavHost(
                         repositories = container.repos,
                         onBack = { nav.popBackStack() },
                         onOpenRelease = { nav.navigate(Route.releaseDetail(repo, it)) },
+                        onOpenLatestRelease = { nav.navigate("repository/${Uri.encode(repo)}/latest-release") },
                     )
                 }
                 composable(
@@ -579,6 +632,8 @@ private fun RepositoryRoute(
             },
         onCreateIssue = { nav.navigate(Route.issueEditor(repo, IssueEditorMode.CREATE)) },
         onCreatePull = { nav.navigate("repository/${Uri.encode(repo)}/create-pull") },
+        onOpenCommits = { nav.navigate("repository/${Uri.encode(repo)}/commits") },
+        onOpenBuildControl = { nav.navigate("repository/${Uri.encode(repo)}/build-control") },
         initialTab = initialTab,
         refresh = refresh,
         onRefreshConsumed = { entry.savedStateHandle[Route.KEY_REFRESH] = false },

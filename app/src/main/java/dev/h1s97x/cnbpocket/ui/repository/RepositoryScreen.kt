@@ -71,6 +71,8 @@ fun RepositoryScreen(
     onOpenWorkDetail: (WorkType, String) -> Unit,
     onCreateIssue: () -> Unit,
     onCreatePull: (() -> Unit)? = null,
+    onOpenCommits: (() -> Unit)? = null,
+    onOpenBuildControl: (() -> Unit)? = null,
     initialTab: RepositoryTab = RepositoryTab.OVERVIEW,
     refresh: Boolean = false,
     onRefreshConsumed: () -> Unit = {},
@@ -165,6 +167,18 @@ fun RepositoryScreen(
                                     DropdownMenuItem(
                                         text = { Text("创建 Pull Request") },
                                         onClick = { moreOpen = false; onCreatePull() },
+                                    )
+                                }
+                                if (onOpenCommits != null) {
+                                    DropdownMenuItem(
+                                        text = { Text("提交记录") },
+                                        onClick = { moreOpen = false; onOpenCommits() },
+                                    )
+                                }
+                                if (onOpenBuildControl != null) {
+                                    DropdownMenuItem(
+                                        text = { Text("构建控制（触发/停止）") },
+                                        onClick = { moreOpen = false; onOpenBuildControl() },
                                     )
                                 }
                                 if (webUrl != null) {

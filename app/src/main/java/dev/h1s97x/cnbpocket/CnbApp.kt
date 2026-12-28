@@ -19,6 +19,7 @@ import dev.h1s97x.cnbpocket.data.repo.ActivityRepository
 import dev.h1s97x.cnbpocket.data.repo.AuthRepository
 import dev.h1s97x.cnbpocket.data.repo.DownloadManager
 import dev.h1s97x.cnbpocket.data.repo.FeedRepository
+import dev.h1s97x.cnbpocket.data.repo.GeneratedPlatformRepository
 import dev.h1s97x.cnbpocket.data.repo.IssueCollabRepository
 import dev.h1s97x.cnbpocket.data.repo.ReleaseAssetDownloader
 import dev.h1s97x.cnbpocket.data.repo.RepoRepository
@@ -65,4 +66,5 @@ class AppContainer(app: Application) {
     val accountInfo = AccountInfoRepository(clients)
     val workspaces = WorkspaceRepository(clients)
     val issueCollab = IssueCollabRepository(clients)
+    val platform = GeneratedPlatformRepository(clients)
 }
