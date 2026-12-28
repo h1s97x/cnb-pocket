@@ -12,6 +12,7 @@ CNB（cnb.cool）的第三方安卓客户端。参考 GitHub 移动端的信息�
 app/src/main/java/dev/h1s97x/cnbpocket/
 ├── CnbApp.kt                  Application + AppContainer（手写 DI，M0 不上 Hilt）
 ├── MainActivity.kt             Compose 入口
+├── api/generated/              由 swagger.json 生成的传输层（34 个 API 接口 + 337 个 DTO）
 ├── core/
 │   ├── CnbHost.kt              实例地址（公有云 / 企业私有化），base url 可配置
 │   ├── json/CnbJson.kt         kotlinx-serialization 配置（忽略未知字段）
@@ -105,14 +106,7 @@ OAuth 应用尚未登记时，可展开「高级」使用 `个人设置 → 访�
 | Release 附件 | `browser_download_url` 用于浏览器，`url` 用于带 Bearer 的程序化下载；旧响应可能拼成 `brower_download_url`，客户端兼容 |
 | 附件落盘 | 下载前校验 URL 与当前 API 实例同源；流式写入应用私有外部目录，通过 FileProvider 授予临时读取权限，不申请存储权限 |
 
-生成全量接口客户端（加 Issue/PR/流水线接口时优先用这个，别手抄）：
-
-```bash
-npx @openapitools/openapi-generator-cli generate \
-  -i https://api.cnb.cool/swagger.json \
-  -g kotlin --library jvm-retrofit2 \
-  -o build/cnb-api --additional-properties=serializationLibrary=kotlinx
-```
+传输层由 `swagger.json` 生成，覆盖官方全部 283 个 operation；运行 `./scripts/generate-api.sh` 重新生成。生成物位于 `api/generated/`，认证、错误翻译、缓存等业务语义保留在 `core/net`，通过 `CnbClientFactory.generatedApi(session, service)` 复用会话客户端。
 
 ## 5. 复用结论（不重复造轮子）
 

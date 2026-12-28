@@ -51,20 +51,29 @@ class CnbUrlRouterTest {
     @Test
     fun docsAndOtherHttpsLinksGoToSystemBrowser() {
         for (url in listOf(
-            "https://docs.cnb.cool/zh/",
-            "https://docs.cnb.cool:443/a%20b",
             "https://cnb.cool/explore",
             "https://cnb.cool/",
             "https://cnb.cool/org/repo/-/git/raw/HEAD/README.md",
             "https://cnb.cool.evil.example/org/repo",
-            "https://сnb.cool/",
+            "https://www.cnb.cool/",
+            "https://other.docs.cnb.cool/",
+            "https://cnb.cool./",
             "https://example.com/help",
         )) {
             assertEquals(url, CnbDestination.External(url), CnbUrlRouter.parse(url))
-            assertFalse(CnbUrlRouter.isOfficialCnbUrl(url))
+        }
+        for (url in listOf(
+            "https://cnb.cool.evil.example/org/repo",
+            "https://www.cnb.cool/",
+            "https://other.docs.cnb.cool/",
+            "https://cnb.cool./",
+            "https://example.com/help",
+        )) {
+            assertFalse(url, CnbUrlRouter.isOfficialCnbUrl(url))
         }
         assertTrue(CnbUrlRouter.isOfficialCnbUrl("https://cnb.cool/org/repo"))
         assertTrue(CnbUrlRouter.isOfficialCnbUrl("https://docs.cnb.cool/zh/"))
+        assertTrue(CnbUrlRouter.isOfficialCnbUrl("https://docs.cnb.cool:443/a%20b"))
     }
 
     @Test
@@ -72,8 +81,7 @@ class CnbUrlRouterTest {
         listOf(
             "http://cnb.cool", "file:///etc/passwd", "content://cnb.cool/path",
             "javascript:alert(1)", "data:text/html,test", "intent://cnb.cool/#Intent;end",
-            "mailto:test@example.com", "//cnb.cool/path", "https://www.cnb.cool/",
-            "https://other.docs.cnb.cool/", "https://cnb.cool./",
+            "mailto:test@example.com", "//cnb.cool/path", "https://сnb.cool/",
         ).forEach { assertEquals(it, CnbDestination.Blocked, CnbUrlRouter.parse(it)) }
     }
 

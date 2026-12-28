@@ -10,3 +10,6 @@ app/build
 *.keystore
 *.jks
 !debug.keystore
+
+openapitools.json
+.Trash-0/

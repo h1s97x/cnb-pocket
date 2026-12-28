@@ -48,6 +48,18 @@ class CnbClientFactory(
     @Synchronized
     fun writeApi(session: CnbSession): CnbApi = client(session, streaming = false, write = true)
 
+    /** 复用当前会话的认证与缓存客户端，创建生成的 OpenAPI 服务接口。 */
+    @Synchronized
+    fun <T> generatedApi(session: CnbSession, service: Class<T>): T {
+        val http = sessionClient(session, streaming = false, write = false).http
+        return Retrofit.Builder()
+            .baseUrl(session.host.apiBase)
+            .client(http)
+            .addConverterFactory(CnbJson.asConverterFactory(JSON_MEDIA_TYPE))
+            .build()
+            .create(service)
+    }
+
     /** 清空全部实例的 HTTP 缓存并丢弃关联客户端。 */
     @Synchronized
     fun clearCaches() {
@@ -110,7 +122,10 @@ class CnbClientFactory(
         }
     }
 
-    private fun client(session: CnbSession, streaming: Boolean, write: Boolean): CnbApi {
+    private fun client(session: CnbSession, streaming: Boolean, write: Boolean): CnbApi =
+        sessionClient(session, streaming, write).api
+
+    private fun sessionClient(session: CnbSession, streaming: Boolean, write: Boolean): SessionClient {
         invalidate()
         if (!sessions.isCurrent(session)) throw IOException("会话已失效，请重新登录。")
         val key = "${session.host.id}:${session.generation}:$streaming:$write"
@@ -134,7 +149,7 @@ class CnbClientFactory(
                 .authenticator(authenticator)
                 .build()
             SessionClient(session, http, createApi(session.host, http), usesCache = cache != null)
-        }.api
+        }
     }
 
     private fun clientBuilder(streaming: Boolean): OkHttpClient.Builder = OkHttpClient.Builder()
