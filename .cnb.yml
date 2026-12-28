@@ -18,11 +18,11 @@
     - name: 单元测试
       script: |
         cd "$CNB_BUILD_WORKSPACE"
-        sh ./gradlew --no-daemon --console=plain :app:testDebugUnitTest
+        bash ./gradlew --no-daemon --console=plain :app:testDebugUnitTest
     - name: Debug 构建
       script: |
         cd "$CNB_BUILD_WORKSPACE"
-        sh ./gradlew --no-daemon --console=plain :app:assembleDebug
+        bash ./gradlew --no-daemon --console=plain :app:assembleDebug
   failStages:
     - name: 汇总测试报告
       script: |
