@@ -67,7 +67,7 @@ class AuthRepository(
 
     fun authorizationUri(host: CnbHost, clientId: String): Result<String> = runCatching {
         validateHost(host)
-        require(clientId.isNotBlank()) { "此版本尚未接通浏览器授权，请使用访问令牌登录，或继续免登录浏览。" }
+        require(clientId.isNotBlank()) { "CNB 暂未开放第三方 OAuth 应用登记，请使用访问令牌登录，或继续免登录浏览。" }
         val normalizedClientId = clientId.trim()
         val state = oauth.newState()
         val codeVerifier = oauth.newCodeVerifier()

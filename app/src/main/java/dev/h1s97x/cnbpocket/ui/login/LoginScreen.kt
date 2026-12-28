@@ -68,7 +68,8 @@ fun LoginScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val browser = LocalUriHandler.current
-    var advanced by rememberSaveable { mutableStateOf(false) }
+    val oauthAvailable = state.oauthClientId.isNotBlank()
+    var advanced by rememberSaveable(oauthAvailable) { mutableStateOf(!oauthAvailable) }
     var instance by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(oauthCallback) {
@@ -105,7 +106,7 @@ fun LoginScreen(
             )
             state.error?.let { ErrorText(it) }
 
-            if (state.oauthClientId.isNotBlank()) {
+            if (oauthAvailable) {
                 when {
                     state.completingOAuth -> {
                         Column(
@@ -175,7 +176,7 @@ fun LoginScreen(
                 )
             } else {
                 Text(
-                    "当前构建没有配置可用的 CNB 应用授权身份，暂时无法使用浏览器授权。可展开下方“高级方式”使用访问令牌登录，或继续免登录浏览公开项目。",
+                    "CNB 目前暂不开放第三方 OAuth 应用登记，浏览器授权暂不可用。请使用下方访问令牌登录，或先不登录继续浏览公开项目。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -183,10 +184,12 @@ fun LoginScreen(
 
             TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("暂不登录，继续浏览") }
             HorizontalDivider()
-            TextButton(onClick = { advanced = !advanced }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (advanced) "收起高级方式" else "高级方式（访问令牌 / 企业实例）")
+            if (oauthAvailable) {
+                TextButton(onClick = { advanced = !advanced }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (advanced) "收起高级方式" else "高级方式（访问令牌 / 企业实例）")
+                }
             }
-            if (advanced) {
+            if (advanced || !oauthAvailable) {
                 Text("使用访问令牌登录", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
                     "在 CNB 的个人设置 → 访问令牌中创建并复制令牌，然后粘贴到下方。令牌仅加密保存在这台设备。",
