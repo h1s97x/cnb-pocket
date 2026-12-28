@@ -36,6 +36,7 @@ $:
         cd "$CNB_BUILD_WORKSPACE"
         bash ./gradlew --no-daemon --console=plain :app:testDebugUnitTest
     - name: 静态检查
+      retry: 2
       script: |
         cd "$CNB_BUILD_WORKSPACE"
         bash ./gradlew --no-daemon --console=plain :app:lintDebug
