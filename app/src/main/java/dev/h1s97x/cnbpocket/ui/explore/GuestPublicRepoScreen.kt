@@ -66,7 +66,7 @@ internal fun GuestPublicRepoScreen(
     repoPath: String,
     publicRepos: PublicRepoRepository,
     onBack: () -> Unit,
-    onOpenPage: (String, String) -> Unit,
+    onOpenExternal: (String) -> Unit,
     viewModel: GuestPublicRepoViewModel = viewModel(key = repoPath, factory = viewModelFactory {
         initializer { GuestPublicRepoViewModel(repoPath, publicRepos) }
     }),
@@ -87,9 +87,7 @@ internal fun GuestPublicRepoScreen(
                 }
             },
             actions = {
-                TextButton(onClick = {
-                    onOpenPage("https://cnb.cool/$repoPath", example?.title ?: "公开仓库")
-                }) { Text("网页") }
+                TextButton(onClick = { onOpenExternal("https://cnb.cool/$repoPath") }) { Text("浏览器") }
             },
         )
     }) { padding ->

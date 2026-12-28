@@ -49,6 +49,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.h1s97x.cnbpocket.core.session.CnbSession
 import dev.h1s97x.cnbpocket.data.repo.FeedRepository
+import dev.h1s97x.cnbpocket.ui.nav.CnbDestination
+import dev.h1s97x.cnbpocket.ui.nav.CnbUrlRouter
 import dev.h1s97x.cnbpocket.data.repo.PUBLIC_EXAMPLES
 import dev.h1s97x.cnbpocket.ui.UiState
 import dev.h1s97x.cnbpocket.ui.components.AsyncContent
@@ -58,7 +60,7 @@ import dev.h1s97x.cnbpocket.ui.components.RepoCardItem
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun GuestExploreScreen(
-    onOpenPage: (String, String) -> Unit,
+    onOpenPage: (String) -> Unit,
     onOpenExample: (String) -> Unit,
     onSignIn: () -> Unit,
 ) {
@@ -77,7 +79,7 @@ internal fun GuestExploreScreen(
         ) {
             Text("公开项目，随手探索", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(
-                "先看看，再决定是否登录。公开仓库的 README 可以直接原生阅读，更多内容可在 CNB 网页查看。",
+                "先看看，再决定是否登录。公开仓库与文档都能原生阅读，文档站与其他网页在系统浏览器打开。",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
@@ -89,26 +91,23 @@ internal fun GuestExploreScreen(
             PUBLIC_EXAMPLES.forEach { example ->
                 PublicEntry(example.title, example.description) { onOpenExample(example.repoPath) }
             }
+            PublicEntry("构建插件仓库", "原生阅读插件市场的说明与使用文档") {
+                onOpenPage("https://cnb.cool/cnb/plugins/market")
+            }
             Text(
-                "更多官方网页",
+                "在系统浏览器打开",
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.primary,
             )
             PublicEntry("热门公开项目", "浏览 CNB 发现页的真实榜单与项目") {
-                onOpenPage("https://cnb.cool/explore", "热门公开项目")
-            }
-            PublicEntry("官方示例网页", "查看官方示例的完整页面与目录") {
-                onOpenPage("https://cnb.cool/examples/showcase", "官方示例")
-            }
-            PublicEntry("构建插件网页", "查看插件市场的代码与使用文档") {
-                onOpenPage("https://cnb.cool/cnb/plugins/market", "构建插件")
+                onOpenPage("https://cnb.cool/explore")
             }
             OutlinedTextField(
                 value = link,
                 onValueChange = { link = it; linkError = null },
                 label = { Text("CNB 公开链接") },
-                supportingText = { Text(linkError ?: "粘贴公开仓库或文档的完整 https 链接") },
+                supportingText = { Text(linkError ?: "粘贴 cnb.cool 仓库、Issue/PR 或完整 https 链接") },
                 isError = linkError != null,
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -116,23 +115,23 @@ internal fun GuestExploreScreen(
             Button(
                 onClick = {
                     val url = link.trim()
-                    if (isPublicWebUrl(url)) {
-                        onOpenPage(url, "公开网页")
+                    if (CnbUrlRouter.parse(url) != CnbDestination.Blocked) {
+                        onOpenPage(url)
                     } else {
-                        linkError = "请输入 cnb.cool 或 docs.cnb.cool 的完整 https 链接"
+                        linkError = "请输入有效的 https 链接"
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("打开链接") }
             Text(
-                "公开网页与公开示例都不使用应用访问令牌。个人仓库、关注动态和原生热榜需要登录。",
+                "CNB 仓库、代码、Issue/PR、Release 与构建链接直接进原生页；文档与第三方网页交给系统浏览器，不使用应用访问令牌。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             TextButton(
-                onClick = { onOpenPage("https://docs.cnb.cool/zh/", "CNB 文档") },
+                onClick = { onOpenPage("https://docs.cnb.cool/zh/") },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("CNB 使用文档") }
+            ) { Text("CNB 使用文档（系统浏览器）") }
         }
     }
 }

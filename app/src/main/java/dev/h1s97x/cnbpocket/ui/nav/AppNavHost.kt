@@ -16,6 +16,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.compose.ui.platform.LocalUriHandler
 import dev.h1s97x.cnbpocket.AppContainer
 import dev.h1s97x.cnbpocket.ui.activity.ActivityScreen
 import dev.h1s97x.cnbpocket.ui.activity.ActivityWatchScreen
@@ -27,8 +28,6 @@ import dev.h1s97x.cnbpocket.data.repo.PublicRepoRepository
 import dev.h1s97x.cnbpocket.ui.explore.ExploreScreen
 import dev.h1s97x.cnbpocket.ui.explore.GuestExploreScreen
 import dev.h1s97x.cnbpocket.ui.explore.GuestPublicRepoScreen
-import dev.h1s97x.cnbpocket.ui.explore.PublicWebScreen
-import dev.h1s97x.cnbpocket.ui.explore.isPublicWebUrl
 import dev.h1s97x.cnbpocket.ui.login.LoginScreen
 import dev.h1s97x.cnbpocket.ui.pull.PullDetailScreen
 import dev.h1s97x.cnbpocket.ui.repository.RepositoryScreen
@@ -65,10 +64,7 @@ object Route {
     const val RELEASE_DETAIL = "repository/{repo}/releases/{releaseId}"
     const val DOWNLOADS = "downloads"
     const val ABOUT = "about"
-    const val PUBLIC_WEB = "public-web?url={url}&title={title}"
     const val PUBLIC_REPO = "public-repo/{repo}"
-
-    fun publicWeb(url: String, title: String) = "public-web?url=${Uri.encode(url)}&title=${Uri.encode(title)}"
 
     fun publicRepo(repo: String) = "public-repo/${Uri.encode(repo)}"
 
@@ -133,6 +129,36 @@ fun AppNavHost(
                 restoreState = true
             }
         }
+        val uriHandler = LocalUriHandler.current
+        val openExternal: (String) -> Unit = { url -> runCatching { uriHandler.openUri(url) } }
+        val openUrl: (String) -> Unit = { url ->
+            when (val destination = CnbUrlRouter.parse(url)) {
+                is CnbDestination.Repo -> nav.navigate(
+                    if (activeSession == null) Route.publicRepo(destination.repo)
+                    else Route.repository(destination.repo),
+                )
+                is CnbDestination.Code -> nav.navigate(
+                    if (activeSession == null) Route.publicRepo(destination.repo)
+                    else Route.code(destination.repo),
+                )
+                is CnbDestination.WorkList -> if (activeSession == null) openLogin()
+                else nav.navigate(Route.workList(destination.repo, destination.type))
+                is CnbDestination.Issue -> if (activeSession == null) openLogin()
+                else nav.navigate(Route.workDetail(destination.repo, WorkType.ISSUE, destination.number))
+                is CnbDestination.Pull -> if (activeSession == null) openLogin()
+                else nav.navigate(Route.workDetail(destination.repo, WorkType.PULL, destination.number))
+                is CnbDestination.ReleaseList -> if (activeSession == null) openLogin()
+                else nav.navigate(Route.releaseList(destination.repo))
+                is CnbDestination.ReleaseDetail -> if (activeSession == null) openLogin()
+                else nav.navigate(Route.releaseDetail(destination.repo, destination.releaseId))
+                is CnbDestination.BuildList -> if (activeSession == null) openLogin()
+                else nav.navigate(Route.buildList(destination.repo))
+                is CnbDestination.BuildDetail -> if (activeSession == null) openLogin()
+                else nav.navigate(Route.buildDetail(destination.repo, destination.sn))
+                is CnbDestination.External -> openExternal(url)
+                CnbDestination.Blocked -> Unit
+            }
+        }
 
         val entry by nav.currentBackStackEntryAsState()
         LaunchedEffect(oauthCallback, entry) {
@@ -184,7 +210,7 @@ fun AppNavHost(
             composable(Route.EXPLORE) {
                 if (activeSession == null) {
                     GuestExploreScreen(
-                        onOpenPage = { url, title -> nav.navigate(Route.publicWeb(url, title)) },
+                        onOpenPage = openUrl,
                         onOpenExample = { repo -> nav.navigate(Route.publicRepo(repo)) },
                         onSignIn = openLogin,
                     )
@@ -243,19 +269,6 @@ fun AppNavHost(
                 AboutScreen(onBack = { nav.popBackStack() })
             }
             composable(
-                Route.PUBLIC_WEB,
-                arguments = listOf(
-                    navArgument("url") { type = NavType.StringType },
-                    navArgument("title") { type = NavType.StringType },
-                ),
-            ) { entry ->
-                PublicWebScreen(
-                    url = entry.arguments?.getString("url").orEmpty(),
-                    title = entry.arguments?.getString("title").orEmpty(),
-                    onBack = { nav.popBackStack() },
-                )
-            }
-            composable(
                 Route.PUBLIC_REPO,
                 arguments = listOf(navArgument("repo") { type = NavType.StringType }),
             ) { entry ->
@@ -263,9 +276,7 @@ fun AppNavHost(
                     repoPath = entry.arguments?.getString("repo").orEmpty(),
                     publicRepos = publicRepos,
                     onBack = { nav.popBackStack() },
-                    onOpenPage = { url, title ->
-                        if (isPublicWebUrl(url)) nav.navigate(Route.publicWeb(url, title))
-                    },
+                    onOpenExternal = openExternal,
                 )
             }
             if (activeSession != null) {

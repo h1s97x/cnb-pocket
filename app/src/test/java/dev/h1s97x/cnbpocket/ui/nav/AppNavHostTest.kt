@@ -8,6 +8,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsEnabled
@@ -127,12 +129,16 @@ class AppNavHostTest {
         oauthCallback: String? = null,
         onHandled: () -> Unit = {},
         publicRepos: PublicRepoRepository = PublicRepoRepository { error("unexpected public readme request") },
+        uriHandler: UriHandler? = null,
     ) {
         val callback = mutableStateOf(oauthCallback)
         compose.setContent {
             back = requireNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
             val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, fontScale),
+                LocalUriHandler provides (uriHandler ?: LocalUriHandler.current),
+            ) {
                 CnbPocketTheme(dynamicColor = false) {
                     AppNavHost(
                         container = container,
@@ -613,15 +619,26 @@ class AppNavHostTest {
     }
 
     @Test
-    fun publicEntryOpensInAppAndBackReturnsToGuestExplore() {
+    fun nativePublicEntryOpensInAppAndBackReturnsToGuestExplore() {
         sessions.signOut()
-        show()
-        compose.onNodeWithText("热门公开项目").performScrollTo().performClick()
+        show(publicRepos = PublicRepoRepository { "示例 README" })
+        compose.onNodeWithText("构建插件仓库").performScrollTo().performClick()
         tab("探索").assertDoesNotExist()
-        compose.onNodeWithText("热门公开项目").assertIsDisplayed()
-        compose.onNodeWithText("cnb.cool").assertIsDisplayed()
+        compose.onNodeWithText("公开仓库 cnb/plugins/market 的 README，原生阅读，不携带登录凭据。").assertIsDisplayed()
         compose.onNodeWithContentDescription("返回").performClick()
         tab("探索").assertIsSelected()
+    }
+
+    @Test
+    fun browserEntryDelegatesToSystemBrowser() {
+        sessions.signOut()
+        val opened = mutableListOf<String>()
+        show(uriHandler = object : UriHandler {
+            override fun openUri(uri: String) { opened += uri }
+        })
+        compose.onNodeWithText("热门公开项目").performScrollTo().performClick()
+        tab("探索").assertIsSelected()
+        assertEquals(listOf("https://cnb.cool/explore"), opened)
     }
 
     @Test

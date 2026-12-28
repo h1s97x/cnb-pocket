@@ -54,7 +54,7 @@ private val THIRD_PARTY = listOf(
 private val PRIVACY_POINTS = listOf(
     "应用自身的请求只发往你配置的 CNB 实例与 CNB 官方公开网页（cnb.cool / docs.cnb.cool），不集成统计、崩溃上报、广告或推送 SDK。",
     "访问令牌、刷新令牌、待完成的 OAuth 状态与 Issue 草稿加密保存在 EncryptedSharedPreferences；实例地址、已读状态、关注仓库、PR 已阅、下载记录、最近浏览与阅读位置以明文保存在应用私有存储。",
-    "应用内网页只打开 cnb.cool 与 docs.cnb.cool 的公开 HTTPS 页面，不向 WebView 注入应用令牌；离开页面时会清除 WebView 的 Cookie 与本地存储，避免残留登录态。",
+    "应用不使用内嵌 WebView：CNB 仓库、代码、Issue/PR、Release 与构建链接在应用内以原生页面打开，文档站与其他 HTTPS 页面交给系统浏览器；应用不向网页注入令牌，也不保留网页 Cookie 或登录态。",
     "README 图片不会自动加载，只显示替代文本与目标域名或仓库内路径占位；外部链接只有在点击后才会交给系统浏览器打开。",
     "HTTP 响应缓存位于应用私有 cacheDir，每个实例最多 10 MiB，退出登录或切换账号时清空。",
     "只申请网络权限；不申请存储、位置、通讯录等权限。关闭云备份与设备迁移，卸载应用即删除全部本机数据。",

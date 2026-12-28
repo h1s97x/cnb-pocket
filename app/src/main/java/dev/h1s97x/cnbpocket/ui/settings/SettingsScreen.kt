@@ -198,7 +198,7 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    "应用内网页仅限 cnb.cool 与 docs.cnb.cool 的公开 HTTPS 页面，不注入应用令牌；离开页面时会清除 WebView 的 Cookie 与本地存储，避免残留登录态。",
+                    "应用不使用内嵌 WebView：CNB 业务链接直接进原生页面，文档站与其他 HTTPS 页面交给系统浏览器，不向网页注入应用令牌，也不保留网页 Cookie 或登录态。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
