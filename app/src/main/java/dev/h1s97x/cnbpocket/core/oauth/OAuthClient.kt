@@ -8,16 +8,22 @@ import dev.h1s97x.cnbpocket.core.session.ClientInvalidator
 import dev.h1s97x.cnbpocket.core.session.SessionManager
 import dev.h1s97x.cnbpocket.core.session.SessionSnapshot
 import dev.h1s97x.cnbpocket.core.store.StoredTokens
+import java.io.IOException
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -25,9 +31,12 @@ import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.http.Field
 import retrofit2.http.FormUrlEncoded
+import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Url
 
 const val OAUTH_REDIRECT_URI = "cnbpocket://oauth/callback"
+const val OAUTH_SCOPES = "openid offline_access"
 
 @Serializable
 data class OAuthTokenResponse(
@@ -36,6 +45,7 @@ data class OAuthTokenResponse(
     @SerialName("token_type") val tokenType: String = "Bearer",
     @SerialName("expires_in") val expiresIn: Long? = null,
     @SerialName("scope") val scope: String? = null,
+    @SerialName("id_token") val idToken: String? = null,
 )
 
 @Serializable
@@ -44,27 +54,37 @@ private data class OAuthErrorBody(
     @SerialName("error_description") val description: String? = null,
 )
 
-interface OAuthApi {
+internal interface OAuthApi {
+    @GET
+    suspend fun discovery(@Url url: String): Response<OidcDiscovery>
+
+    @GET
+    suspend fun jwks(@Url url: String): Response<OidcJwkSet>
+
     @FormUrlEncoded
-    @POST("oauth2/token")
+    @POST
     suspend fun exchange(
-        @Field("grant_type") grantType: String = "authorization_code",
+        @Url url: String,
+        @Field("grant_type") grantType: String,
         @Field("code") code: String,
         @Field("client_id") clientId: String,
         @Field("redirect_uri") redirectUri: String,
+        @Field("code_verifier") codeVerifier: String,
     ): Response<OAuthTokenResponse>
 
     @FormUrlEncoded
-    @POST("oauth2/token")
+    @POST
     suspend fun refresh(
-        @Field("grant_type") grantType: String = "refresh_token",
+        @Url url: String,
+        @Field("grant_type") grantType: String,
         @Field("refresh_token") refreshToken: String,
         @Field("client_id") clientId: String,
     ): Response<OAuthTokenResponse>
 
     @FormUrlEncoded
-    @POST("oauth2/revoke")
+    @POST
     suspend fun revoke(
+        @Url url: String,
         @Field("token") token: String,
         @Field("client_id") clientId: String,
     ): Response<Unit>
@@ -72,6 +92,9 @@ interface OAuthApi {
 
 class OAuthClient {
     private val apis = ConcurrentHashMap<String, OAuthApi>()
+    private val discoveries = ConcurrentHashMap<String, OidcDiscovery>()
+    private val idTokenValidator = OidcIdTokenValidator()
+    private val random = SecureRandom()
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
@@ -85,18 +108,36 @@ class OAuthClient {
         }
         .build()
 
-    fun newState(): String {
-        val bytes = ByteArray(32)
-        SecureRandom().nextBytes(bytes)
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+    fun newState(): String = randomToken()
+
+    fun newNonce(): String = randomToken()
+
+    fun newCodeVerifier(): String = randomToken()
+
+    fun codeChallenge(codeVerifier: String): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(codeVerifier.toByteArray(StandardCharsets.US_ASCII))
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(digest)
     }
 
-    fun authorizationUrl(webBase: String, clientId: String, state: String): String =
+    fun authorizationUrl(
+        webBase: String,
+        clientId: String,
+        state: String,
+        redirectUri: String,
+        codeChallenge: String,
+        nonce: String,
+        scope: String = OAUTH_SCOPES,
+    ): String =
         "${webBase.trimEnd('/')}/oauth2/auth".toHttpUrl().newBuilder()
             .addQueryParameter("client_id", clientId)
-            .addQueryParameter("redirect_uri", OAUTH_REDIRECT_URI)
+            .addQueryParameter("redirect_uri", redirectUri)
             .addQueryParameter("response_type", "code")
             .addQueryParameter("state", state)
+            .addQueryParameter("scope", scope)
+            .addQueryParameter("nonce", nonce)
+            .addQueryParameter("code_challenge", codeChallenge)
+            .addQueryParameter("code_challenge_method", "S256")
             .build()
             .toString()
 
@@ -104,18 +145,125 @@ class OAuthClient {
         webBase: String,
         clientId: String,
         code: String,
-    ): OAuthTokenResponse = api(webBase).exchange(code = code, clientId = clientId, redirectUri = OAUTH_REDIRECT_URI)
-        .awaitToken()
+        redirectUri: String,
+        codeVerifier: String,
+        nonce: String,
+    ): OAuthTokenResponse {
+        val discovery = discovery(webBase)
+        val response = oauthRequest {
+            api(webBase).exchange(
+                url = discovery.tokenEndpoint,
+                grantType = "authorization_code",
+                code = code,
+                clientId = clientId,
+                redirectUri = redirectUri,
+                codeVerifier = codeVerifier,
+            )
+        }.awaitToken()
+        val idToken = response.idToken?.takeIf { it.isNotBlank() }
+            ?: throw CnbException.InvalidInput("授权服务器未返回身份令牌（id_token），无法确认登录身份。")
+        val jwks = fetchJwks(discovery)
+        idTokenValidator.validate(
+            idToken = idToken,
+            jwks = jwks,
+            expectedIssuer = discovery.issuer,
+            expectedClientId = clientId,
+            expectedNonce = nonce,
+        )
+        return response
+    }
 
     suspend fun refresh(
         webBase: String,
         clientId: String,
         refreshToken: String,
-    ): OAuthTokenResponse = api(webBase).refresh(refreshToken = refreshToken, clientId = clientId).awaitToken()
+    ): OAuthTokenResponse {
+        val discovery = discovery(webBase)
+        return oauthRequest {
+            api(webBase).refresh(
+                url = discovery.tokenEndpoint,
+                grantType = "refresh_token",
+                refreshToken = refreshToken,
+                clientId = clientId,
+            )
+        }.awaitToken()
+    }
 
     suspend fun revoke(webBase: String, clientId: String, token: String) {
-        val response = api(webBase).revoke(token = token, clientId = clientId)
+        val discovery = discovery(webBase)
+        val endpoint = discovery.revocationEndpoint?.takeIf { it.isNotBlank() }
+            ?: "${webBase.trimEnd('/')}/oauth2/revoke"
+        val response = oauthRequest {
+            api(webBase).revoke(url = endpoint, token = token, clientId = clientId)
+        }
         if (!response.isSuccessful) throw response.oauthException()
+    }
+
+    private suspend fun discovery(webBase: String): OidcDiscovery {
+        val base = webBase.trimEnd('/')
+        discoveries[base]?.let { return it }
+        val url = "$base/.well-known/openid-configuration"
+        val response = oauthRequest { api(base).discovery(url) }
+        if (!response.isSuccessful) {
+            throw CnbException.Server(
+                response.code(),
+                "读取实例的 OIDC 登录配置失败（HTTP ${response.code()}），请检查站点地址或稍后重试。",
+            )
+        }
+        val metadata = (response.body() ?: throw CnbException.Unreadable()).validated(base)
+        discoveries[base] = metadata
+        return metadata
+    }
+
+    private suspend fun fetchJwks(discovery: OidcDiscovery): OidcJwkSet {
+        val response = oauthRequest { api(discovery.issuer).jwks(discovery.jwksUri) }
+        if (!response.isSuccessful) {
+            throw CnbException.Server(response.code(), "读取登录公钥失败（HTTP ${response.code()}），请稍后重试。")
+        }
+        return response.body() ?: throw CnbException.Unreadable()
+    }
+
+    private fun OidcDiscovery.validated(webBase: String): OidcDiscovery {
+        if (issuer.trimEnd('/') != webBase) {
+            throw CnbException.InvalidInput("OIDC 签发方与当前实例地址不一致，请检查站点地址。")
+        }
+        requireHttps("authorization_endpoint", authorizationEndpoint)
+        requireHttps("token_endpoint", tokenEndpoint)
+        requireHttps("jwks_uri", jwksUri)
+        revocationEndpoint?.takeIf { it.isNotBlank() }?.let { requireHttps("revocation_endpoint", it) }
+        if (codeChallengeMethodsSupported.isNotEmpty() && "S256" !in codeChallengeMethodsSupported) {
+            throw CnbException.InvalidInput("实例不支持 PKCE S256，无法安全完成登录。")
+        }
+        if (idTokenSigningAlgValuesSupported.isNotEmpty() && "RS256" !in idTokenSigningAlgValuesSupported) {
+            throw CnbException.InvalidInput("实例未启用 RS256 身份令牌签名，无法安全完成登录。")
+        }
+        if (scopesSupported.isNotEmpty() && "openid" !in scopesSupported) {
+            throw CnbException.InvalidInput("实例未启用 OIDC 登录（缺少 openid 范围）。")
+        }
+        return this
+    }
+
+    private fun requireHttps(name: String, value: String) {
+        val url = value.toHttpUrlOrNull()
+        if (url == null || url.scheme != "https") {
+            throw CnbException.InvalidInput("实例返回的 OIDC 配置无效（$name 必须使用 https）。")
+        }
+    }
+
+    private suspend fun <T> oauthRequest(block: suspend () -> Response<T>): Response<T> = try {
+        block()
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: IOException) {
+        throw CnbException.Network(error)
+    } catch (error: SerializationException) {
+        throw CnbException.Unreadable()
+    }
+
+    private fun randomToken(): String {
+        val bytes = ByteArray(32)
+        random.nextBytes(bytes)
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
     }
 
     private fun Response<OAuthTokenResponse>.awaitToken(): OAuthTokenResponse {
@@ -130,6 +278,9 @@ class OAuthClient {
         return when (error?.error) {
             "invalid_client" -> CnbException.InvalidInput("OAuth Client ID 不正确，请检查 CNB 应用登记的 Client ID。")
             "invalid_grant", "invalid_token" -> CnbException.Unauthorized()
+            "invalid_scope" -> CnbException.InvalidInput(
+                error.description ?: "应用未获得所需授权范围，请检查 CNB 应用登记配置。",
+            )
             "invalid_request" -> CnbException.InvalidInput(error.description ?: "授权请求无效，请重新发起登录。")
             else -> CnbException.Server(
                 code(),

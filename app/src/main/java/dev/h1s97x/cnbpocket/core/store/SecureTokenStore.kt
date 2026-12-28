@@ -30,6 +30,8 @@ data class PendingOAuth(
     val webBase: String,
     val redirectUri: String,
     val createdAt: Long,
+    val codeVerifier: String? = null,
+    val nonce: String? = null,
 )
 
 class SecureTokenStore(context: Context) {

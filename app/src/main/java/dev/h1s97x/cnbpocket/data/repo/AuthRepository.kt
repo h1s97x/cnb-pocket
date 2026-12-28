@@ -68,18 +68,30 @@ class AuthRepository(
     fun authorizationUri(host: CnbHost, clientId: String): Result<String> = runCatching {
         validateHost(host)
         require(clientId.isNotBlank()) { "此版本尚未接通浏览器授权，请使用访问令牌登录，或继续免登录浏览。" }
+        val normalizedClientId = clientId.trim()
         val state = oauth.newState()
+        val codeVerifier = oauth.newCodeVerifier()
+        val nonce = oauth.newNonce()
         tokens.savePendingOAuth(
             PendingOAuth(
                 state = state,
-                clientId = clientId.trim(),
+                clientId = normalizedClientId,
                 apiBase = host.apiBase,
                 webBase = host.webBase,
                 redirectUri = OAUTH_REDIRECT_URI,
                 createdAt = System.currentTimeMillis() / 1000,
+                codeVerifier = codeVerifier,
+                nonce = nonce,
             ),
         )
-        oauth.authorizationUrl(host.webBase, clientId.trim(), state)
+        oauth.authorizationUrl(
+            webBase = host.webBase,
+            clientId = normalizedClientId,
+            state = state,
+            redirectUri = OAUTH_REDIRECT_URI,
+            codeChallenge = oauth.codeChallenge(codeVerifier),
+            nonce = nonce,
+        )
     }
 
     suspend fun completeOAuth(callback: String): Result<CnbUser> {
@@ -99,9 +111,21 @@ class AuthRepository(
             .getOrElse {
                 return Result.failure(CnbException.InvalidInput("授权实例地址无效，请重新授权。"))
             }
+        val codeVerifier = pending.codeVerifier?.takeIf { it.isNotBlank() }
+        val nonce = pending.nonce?.takeIf { it.isNotBlank() }
+        if (codeVerifier == null || nonce == null) {
+            return Result.failure(CnbException.InvalidInput("授权信息已过期，请重新发起登录。"))
+        }
         val attempt = sessions.beginLogin()
         val exchanged = try {
-            oauth.exchange(host.webBase, pending.clientId, parsed.code).toStoredTokens(
+            oauth.exchange(
+                webBase = host.webBase,
+                clientId = pending.clientId,
+                code = parsed.code,
+                redirectUri = pending.redirectUri,
+                codeVerifier = codeVerifier,
+                nonce = nonce,
+            ).toStoredTokens(
                 clientId = pending.clientId,
                 oauthBaseUrl = host.webBase,
             )
