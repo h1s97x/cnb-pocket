@@ -3,7 +3,6 @@ package dev.h1s97x.cnbpocket.ui.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
-/** CNB 官方彩色标识的主色，只用于品牌强调。 */
 val CnbOrange = Color(0xFFFF6200)
 val CnbOrangeInk = Color(0xFFC2410C)
 val CnbOrangeOnDark = Color(0xFFFF9A52)

@@ -3,7 +3,6 @@ package dev.h1s97x.cnbpocket.core.model
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** `GET /user` → dto.UsersResult（只声明本端用到的字段）。 */
 @Serializable
 data class CnbUser(
     @SerialName("username") val username: String,
@@ -21,7 +20,6 @@ data class CnbUser(
     val displayName: String get() = nickname?.takeIf { it.isNotBlank() } ?: username
 }
 
-/** `GET /user/token/introspect` → dto.TokenIntrospection，用于登录后的权限自检。 */
 @Serializable
 data class TokenInfo(
     @SerialName("token_type") val tokenType: String? = null,

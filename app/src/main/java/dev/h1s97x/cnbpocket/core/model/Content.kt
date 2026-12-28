@@ -13,7 +13,6 @@ data class TreeEntry(
     val isDirectory: Boolean get() = type == "tree"
 }
 
-/** `git/contents` 的原始响应：目录给 entries，文件给 base64 的 content。 */
 @Serializable
 data class RepoContent(
     @SerialName("type") val type: String = "",
@@ -36,7 +35,6 @@ data class Branch(
     @SerialName("protected") val isProtected: Boolean = false,
 )
 
-/** 解码后的文件预览：text 为 null 时看 unsupportedReason。 */
 data class RepoFile(
     val path: String,
     val size: Long,

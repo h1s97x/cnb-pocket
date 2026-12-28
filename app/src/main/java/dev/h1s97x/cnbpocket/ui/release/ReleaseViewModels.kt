@@ -120,7 +120,6 @@ data class ReleaseDetailUiState(
     val refreshError: String? = null,
 )
 
-/** 下载由 DownloadManager 管，这里只负责 Release 本身。 */
 class ReleaseDetailViewModel(
     private val session: CnbSession,
     private val repoPath: String,

@@ -54,7 +54,6 @@ data class PostPullCommentForm(
     @SerialName("work_mode") val workMode: Boolean = false,
 )
 
-/** 行级评论先不接：comments 字段省略，由服务端按空处理。 */
 @Serializable
 data class PostPullReviewForm(
     @SerialName("event") val event: String,

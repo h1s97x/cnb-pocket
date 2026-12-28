@@ -5,7 +5,6 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class DownloadStatus { Running, Completed, Failed, Cancelled }
 
-/** 接口没给校验值或算法不支持时都是未校验，界面不能声称文件安全。 */
 @Serializable
 enum class Verification { NotProvided, Unsupported, Matched }
 

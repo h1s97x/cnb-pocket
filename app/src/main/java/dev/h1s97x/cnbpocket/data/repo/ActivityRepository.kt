@@ -32,7 +32,6 @@ data class ActivityCandidates(
 ) {
     val all: List<RepoCard> get() = (own + starred).distinctBy { it.path }
 
-    /** 至少一个候选来源没读全（失败或达到分页上限）。 */
     val incomplete: Boolean get() = ownFailed || starredFailed || truncated
 }
 
@@ -97,7 +96,6 @@ class ActivityRepository(
                 starredFailed = starred.isFailure,
                 truncated = own.getOrNull()?.truncated == true || starred.getOrNull()?.truncated == true,
             )
-            // 两个来源都失败时不缓存，让下一次重试能真的重新请求。
             if (!bothFailed) candidateCache[session] = CachedCandidates(candidates, System.currentTimeMillis())
             CandidateLoad(
                 candidates = candidates,
@@ -115,9 +113,6 @@ class ActivityRepository(
     suspend fun feed(session: CnbSession, username: String?, hours: Int): ActivityFeed =
         feedProgress(session, username, hours).last()
 
-    /**
-     * 边扫边吐：先完成的任务先产出部分结果，界面不用等全部仓库扫完才有内容。
-     */
     fun feedProgress(session: CnbSession, username: String?, hours: Int): Flow<ActivityFeed> = flow {
         val api = clients.api(session)
         val configuredUser = username?.takeIf { watch.isConfigured(session.host.id, it) }

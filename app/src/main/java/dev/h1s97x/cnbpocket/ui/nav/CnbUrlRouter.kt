@@ -39,7 +39,6 @@ object CnbUrlRouter {
         val segments = uri.rawPath.orEmpty().split('/').filter { it.isNotEmpty() }.map { decodeSegment(it) ?: return CnbDestination.Blocked }
         if (segments.isEmpty()) return CnbDestination.External(raw)
 
-        // 已知的多级仓库路径（如插件市场仓库），优先于一般路径判断。
         if (segments == listOf("cnb", "plugins", "market")) return CnbDestination.Repo("cnb/plugins/market")
 
         if (segments.size < 2) return CnbDestination.External(raw)

@@ -39,12 +39,6 @@ import retrofit2.http.Query
 import retrofit2.http.Streaming
 import retrofit2.http.Url
 
-/**
- * M0 + M1 用到的端点，手写即可。
- *
- * 全量 273 个 operation 不要手抄：`https://api.cnb.cool/swagger.json` 可直接用
- * openapi-generator 生成，命令见 README。写入操作变多后再换成生成物。
- */
 interface CnbApi {
 
     @GET("user")

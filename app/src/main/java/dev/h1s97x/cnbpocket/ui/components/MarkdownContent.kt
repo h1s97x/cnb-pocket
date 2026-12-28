@@ -903,7 +903,6 @@ private fun inlineText(
 
 private data class InlineLink(val label: String, val url: String, val next: Int)
 
-/** 从 `[` 开始读 `[label](url)`，结构不完整时返回 null。 */
 private fun readLink(text: String, start: Int): InlineLink? {
     if (text.getOrNull(start) != '[') return null
     val labelEnd = text.indexOf(']', start + 1)

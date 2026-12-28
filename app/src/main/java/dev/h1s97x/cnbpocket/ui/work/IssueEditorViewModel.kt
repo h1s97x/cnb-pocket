@@ -32,7 +32,6 @@ data class IssueEditorUiState(
     val submitting: Boolean = false,
     val error: String? = null,
     val loadFailed: Boolean = false,
-    /** 请求已发出但结果未知：必须用户核对后手动重试，不能自动重发。 */
     val uncertain: Boolean = false,
     val savedNumber: String? = null,
 )

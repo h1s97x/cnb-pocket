@@ -10,7 +10,6 @@ private data class ViewedEntry(
     val paths: List<String>,
 )
 
-/** 已阅标记按 账号 + 仓库 + PR + head sha 隔离：PR 推了新提交，旧标记自然失效。 */
 data class PullViewedKey(
     val hostId: String,
     val username: String,

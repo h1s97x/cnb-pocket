@@ -95,7 +95,6 @@ class DownloadManager(
 
     fun remove(session: CnbSession, selected: List<DownloadTask>): Int {
         val username = sessions.snapshot(session)?.tokens?.username?.takeIf { it.isNotBlank() } ?: return 0
-        // 确认后任务若被重新下载，不删除新任务或仍在运行的文件。
         val finished = _tasks.value.filter {
             it in selected && it.hostId == session.host.id && it.username == username &&
                 it.status != DownloadStatus.Running
@@ -119,7 +118,6 @@ class DownloadManager(
         try {
             var lastEmit = 0L
             val result = downloader.download(session, directory, task.asset) { downloaded, total ->
-                // 大小未知或接口少报大小的附件：进度超过当前可用容量上限就中止，临时文件由下载器清理。
                 val effective = maxOf(downloaded, total)
                 if (effective > remainingCapacity(task)) {
                     throw CnbException.InvalidInput(limitMessage())
@@ -155,7 +153,6 @@ class DownloadManager(
         }
     }
 
-    /** 其他任务已占用的字节之外，当前任务还能写多少；大小未知时由下载过程实时检查。 */
     private fun remainingCapacity(task: DownloadTask): Long {
         val others = _tasks.value.filter {
             it.hostId == task.hostId && it.username == task.username && it.id != task.id
@@ -166,7 +163,6 @@ class DownloadManager(
     private fun limitMessage(): String =
         "文件超过下载容量上限 ${CAP_BYTES / MEGABYTE} MB，已停止并清理。请先清理下载记录或改用更小的附件。"
 
-    /** 已知大小能在开始前拦住；未知大小放行，运行中按实际字节数检查上限。 */
     private fun guard(task: DownloadTask, directory: File): String? {
         val expected = task.asset.size
         if (expected <= 0) return null
@@ -189,7 +185,6 @@ class DownloadManager(
         _tasks.update { tasks -> tasks.map { if (it.id == id) transform(it) else it } }
     }
 
-    /** 进程重启后把没跑完的任务落到终态，记录指向的文件不存在时同样不能当完成。 */
     private fun settle(task: DownloadTask): DownloadTask = when {
         task.status == DownloadStatus.Running ->
             task.copy(status = DownloadStatus.Cancelled, error = "下载被中断（应用已退出）。")

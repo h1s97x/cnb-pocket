@@ -184,10 +184,6 @@ class BuildDetailViewModel(
         return true
     }
 
-    /**
-     * 只在前台轮询：进入后台立刻停，避免退到后台还在刷接口。
-     * 429 时按退避拉长间隔，总时长封顶，超时后交给用户手动刷新。
-     */
     private fun startPolling() {
         if (pollJob?.isActive == true) return
         val current = _state.value.build

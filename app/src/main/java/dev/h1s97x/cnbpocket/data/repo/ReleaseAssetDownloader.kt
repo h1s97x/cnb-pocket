@@ -144,7 +144,6 @@ class ReleaseAssetDownloader(
         }
     }
 
-    /** 清洗后可能撞名（不同仓库名都变成一串下划线），所以改名时补一段稳定后缀保住隔离。 */
     private fun safeSegment(value: String): String {
         val cleaned = value.replace(Regex("[^A-Za-z0-9._-]+"), "_").ifBlank { "repository" }
         return if (cleaned == value) cleaned else "$cleaned-${value.hashCode().toUInt().toString(16)}"

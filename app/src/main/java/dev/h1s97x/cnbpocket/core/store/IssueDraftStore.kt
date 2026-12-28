@@ -11,12 +11,10 @@ import kotlinx.serialization.Serializable
 data class IssueDraft(
     val title: String = "",
     val body: String = "",
-    /** 上次提交结果未知（进程被杀、网络中断），重新打开时必须先让用户核对。 */
     val uncertain: Boolean = false,
     val updatedAt: Long,
 )
 
-/** 草稿按 账号 + 仓库 + 目标 隔离，换账号不会读到别人的草稿。 */
 data class IssueDraftKey(
     val hostId: String,
     val username: String,

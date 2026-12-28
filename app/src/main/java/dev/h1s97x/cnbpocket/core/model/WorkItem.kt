@@ -35,7 +35,6 @@ data class Issue(
     @SerialName("state_reason") val stateReason: String? = null,
     @SerialName("labels") val labels: List<Label> = emptyList(),
     @SerialName("assignees") val assignees: List<UserInfo> = emptyList(),
-    /** 只有跨仓库的「我的 Issue」会带所属仓库，仓库内列表为空。 */
     @SerialName("repo") val repo: RepoRef? = null,
 )
 

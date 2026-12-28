@@ -118,7 +118,6 @@ class ActivityViewModel(
         val current = _state.value
         val growing = hours > current.hours
         val sameQuery = hours == current.hours
-        // 追加更早的小时或原地刷新时保留已有内容；只有切换筛选范围才回到 Loading。
         val keepContent = current.entries is UiState.Ready && (growing || sameQuery)
         _state.update {
             it.copy(

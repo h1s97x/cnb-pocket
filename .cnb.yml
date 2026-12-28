@@ -17,8 +17,7 @@ $:
             java -version
             bash ./gradlew --version
 
-# Android CI 基线：单测 + Debug 构建 + 失败报告归档（签名由 CNB 平台原生验证）
-# 门禁按「基线稳定后逐个开启」推进，当前暂不启用 lintDebug 与 assembleRelease
+# 签名由 CNB 平台原生验证
 .android-check: &android-check
   name: android-check
   runner:
@@ -26,28 +25,16 @@ $:
   docker:
     image: mobiledevops/android-sdk-image:37.0.0
     volumes:
-      # 缓存 Gradle 依赖和 wrapper
       - main:/home/mobiledevops/.gradle:copy-on-write
-      # 缓存 Robolectric 首次运行下载的 android-all 依赖
       - main:/home/mobiledevops/.m2:copy-on-write
   env:
     JAVA_HOME: /usr/lib/jvm/jdk-21
     GRADLE_USER_HOME: /home/mobiledevops/.gradle
   stages:
-    # 提交签名由 CNB 平台原生验证（个人设置中的 GPG 公钥），不在 CI 中重复实现
     - name: 单元测试
       script: |
         cd "$CNB_BUILD_WORKSPACE"
         bash ./gradlew --no-daemon --console=plain :app:testDebugUnitTest
-    # 基线连续通过后再逐个开启：
-    # - name: 静态检查
-    #   script: |
-    #     cd "$CNB_BUILD_WORKSPACE"
-    #     bash ./gradlew --no-daemon --console=plain :app:lintDebug
-    # - name: Release 构建（R8）
-    #   script: |
-    #     cd "$CNB_BUILD_WORKSPACE"
-    #     bash ./gradlew --no-daemon --console=plain :app:assembleRelease
     - name: Debug 构建
       script: |
         cd "$CNB_BUILD_WORKSPACE"

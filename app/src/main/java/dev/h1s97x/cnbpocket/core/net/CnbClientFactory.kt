@@ -205,10 +205,6 @@ private fun sha256Hex(value: String): String {
     return digest.joinToString("") { "%02x".format(it.toInt() and 0xff) }
 }
 
-/**
- * 按 hostId 分区的 OkHttp 缓存目录，并用归属标记保证同一实例下换账号后
- * 不会读到上一个账号的缓存。仅 cacheDir 下的 HTTP 响应，不存令牌。
- */
 internal class HttpCacheStore(
     private val root: File,
     private val maxBytes: Long = HTTP_CACHE_MAX_BYTES,
@@ -220,6 +216,10 @@ internal class HttpCacheStore(
         cleanupLegacyEntries()
     }
 
+/**
+ * 按 hostId 分区的 OkHttp 缓存目录，并用归属标记保证同一实例下换账号后
+ * 不会读到上一个账号的缓存。仅 cacheDir 下的 HTTP 响应，不存令牌。
+ */
     @Synchronized
     fun cacheFor(hostId: String, owner: String): Cache {
         reconcile(hostId, owner)
@@ -279,7 +279,6 @@ internal class HttpCacheStore(
     private fun ownerFile(hostId: String): File =
         File(root, httpCachePartitionName(hostId) + CACHE_OWNER_SUFFIX)
 
-    /** 清掉旧版本未分区的缓存目录内容，避免无人认领的旧响应残留。 */
     private fun cleanupLegacyEntries() {
         val entries = root.listFiles() ?: return
         entries.forEach { entry ->

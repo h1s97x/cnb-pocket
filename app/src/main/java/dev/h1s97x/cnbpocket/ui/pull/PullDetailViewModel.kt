@@ -476,7 +476,6 @@ class PullDetailViewModel(
         _state.update { it.copy(viewed = key?.let(viewedStore::viewed).orEmpty()) }
     }
 
-    /** head sha 变了就是新的一版，旧标记不再适用。 */
     private fun viewedKey(pull: PullRequest): PullViewedKey? {
         val user = username ?: return null
         val headSha = pull.head?.sha?.takeIf { it.isNotBlank() } ?: return null

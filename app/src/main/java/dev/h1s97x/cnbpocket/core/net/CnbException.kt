@@ -53,7 +53,6 @@ sealed class CnbException(
     class Unreadable(traceId: String? = null) :
         CnbException("CNB 返回的数据格式与接口文档不一致，请重试或更新应用。", traceId)
 
-    /** 供错误横幅展示的追踪号，用户报障时直接带上。 */
     val traceHint: String? get() = traceId?.let { "trace: $it" }
 }
 

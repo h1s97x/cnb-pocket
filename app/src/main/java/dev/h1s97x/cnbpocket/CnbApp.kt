@@ -32,10 +32,6 @@ class CnbApp : Application() {
     }
 }
 
-/**
- * 手写的依赖容器，M0 只有三四个对象，不值得引入 Hilt 的编译期开销。
- * 对象数量再多就该换成 Hilt 或 AppScope 了。
- */
 class AppContainer(app: Application) {
     val settings = SettingsStore(app)
     private val tokens = SecureTokenStore(app)
@@ -47,7 +43,6 @@ class AppContainer(app: Application) {
     val recentRepos = RecentRepoStore(app)
     val readingPositions = ReadingPositionStore(app)
 
-    /** 会话变更、客户端/缓存失效与账号级数据清理的统一入口。 */
     val scope = SessionScope(
         sessions = sessions,
         clients = clients,

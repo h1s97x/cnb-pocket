@@ -23,6 +23,5 @@ class ActivityReadStore(context: Context) {
         prefs.edit().putStringSet(key(hostId, username), current + eventKeys).apply()
     }
 
-    // 旧实例级记录无法确认账号归属，不迁入新的账号分区。
     private fun key(hostId: String, username: String) = "read:v2:${hostId.length}:$hostId:$username"
 }

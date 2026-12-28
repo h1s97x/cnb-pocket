@@ -3,13 +3,8 @@ package dev.h1s97x.cnbpocket.core.model
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/**
- * 仓库卡片。`/user/repos` 的 dto.Repos4User 与榜单接口的 dto.RankDetailWithIncr
- * 字段高度重合，榜单多出增量字段，因此合并成一个模型，UI 只需一个渲染函数。
- */
 @Serializable
 data class RepoCard(
-    /** 形如 `group/repo`，也是接口里的 `{repo}`。 */
     @SerialName("path") val path: String,
     @SerialName("name") val name: String,
     @SerialName("description") val description: String? = null,
@@ -31,7 +26,6 @@ data class RepoCard(
     @SerialName("increase_star") val increaseStar: Int? = null,
     @SerialName("increase_fork") val increaseFork: Int? = null,
 ) {
-    /** `Private`/`Public`/`Secret`（constant.Visibility） */
     val isPrivate: Boolean get() = visibilityLevel == "Private" || visibilityLevel == "Secret"
 
     val ownerSegment: String get() = path.substringBeforeLast('/', path)
@@ -39,14 +33,12 @@ data class RepoCard(
     val nameSegment: String get() = path.substringAfterLast('/', name)
 }
 
-/** `/ranks/repo/{daily,weekly,monthly,annual}` → dto.GetRankResult */
 @Serializable
 data class RankResult(
     @SerialName("rank_list") val rankList: List<RepoCard> = emptyList(),
     @SerialName("updated_at") val updatedAt: String? = null,
 )
 
-/** `/ranks/repo/language-list` → dto.RankLanguageList，字段名就是单数 `language`。 */
 @Serializable
 data class RankLanguageList(
     @SerialName("language") val languages: List<String> = emptyList(),
