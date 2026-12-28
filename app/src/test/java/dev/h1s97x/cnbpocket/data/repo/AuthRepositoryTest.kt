@@ -6,6 +6,7 @@ import dev.h1s97x.cnbpocket.core.net.CnbApi
 import dev.h1s97x.cnbpocket.core.net.CnbClientFactory
 import dev.h1s97x.cnbpocket.core.net.CnbException
 import dev.h1s97x.cnbpocket.core.oauth.OAUTH_REDIRECT_URI
+import dev.h1s97x.cnbpocket.core.oauth.OAUTH_SCOPES
 import dev.h1s97x.cnbpocket.core.oauth.OAuthClient
 import dev.h1s97x.cnbpocket.core.oauth.OAuthTokenResponse
 import dev.h1s97x.cnbpocket.core.session.SessionManager
@@ -19,6 +20,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -167,7 +169,38 @@ class AuthRepositoryTest {
         webBase = host.webBase,
         redirectUri = OAUTH_REDIRECT_URI,
         createdAt = createdAt,
+        codeVerifier = "verifier-1",
+        nonce = "nonce-1",
     )
+
+    @Test
+    fun authorizationUriStoresPkceVerifierAndNonce() = runBlocking {
+        val saved = mutableListOf<PendingOAuth>()
+        val store = mock(SecureTokenStore::class.java) { invocation ->
+            if (invocation.method.name == "savePendingOAuth") {
+                saved.add(invocation.getArgument(0))
+            }
+            null
+        }
+        val oauth = OAuthClient()
+        val auth = AuthRepository(mock(SettingsStore::class.java), store, newSessions(), clients, oauth)
+
+        val url = auth.authorizationUri(host, " client-1 ").getOrThrow().toHttpUrl()
+
+        assertEquals("cnb.cool", url.host)
+        assertEquals("/oauth2/auth", url.encodedPath)
+        assertEquals("client-1", url.queryParameter("client_id"))
+        assertEquals(OAUTH_REDIRECT_URI, url.queryParameter("redirect_uri"))
+        assertEquals(OAUTH_SCOPES, url.queryParameter("scope"))
+        assertEquals("S256", url.queryParameter("code_challenge_method"))
+        val pending = saved.single()
+        assertEquals("client-1", pending.clientId)
+        val verifier = requireNotNull(pending.codeVerifier)
+        assertTrue(verifier.length in 43..128)
+        assertEquals(oauth.codeChallenge(verifier), url.queryParameter("code_challenge"))
+        assertEquals(pending.nonce, url.queryParameter("nonce"))
+        assertEquals(OAUTH_REDIRECT_URI, pending.redirectUri)
+    }
 
     @Test
     fun completeOAuthConsumesPendingOnceAndRejectsReplay(): Unit = runBlocking {
@@ -177,7 +210,16 @@ class AuthRepositoryTest {
         val sessions = newSessions()
         val auth = AuthRepository(settings, store, sessions, clients, oauth)
         `when`(store.pendingOAuth()).thenReturn(pendingOAuth(), null)
-        `when`(oauth.exchange(host.webBase, "client-1", "abc+123")).thenReturn(
+        `when`(
+            oauth.exchange(
+                host.webBase,
+                "client-1",
+                "abc+123",
+                OAUTH_REDIRECT_URI,
+                "verifier-1",
+                "nonce-1",
+            ),
+        ).thenReturn(
             OAuthTokenResponse("access-1", refreshToken = "refresh-1", expiresIn = 3600),
         )
         `when`(clients.validateCredentials(host, "access-1")).thenReturn(CnbUser("alice"))
@@ -190,7 +232,14 @@ class AuthRepositoryTest {
 
         val replay = auth.completeOAuth(callback).exceptionOrNull()
         assertTrue(replay is CnbException.InvalidInput)
-        verify(oauth, times(1)).exchange(host.webBase, "client-1", "abc+123")
+        verify(oauth, times(1)).exchange(
+            host.webBase,
+            "client-1",
+            "abc+123",
+            OAUTH_REDIRECT_URI,
+            "verifier-1",
+            "nonce-1",
+        )
     }
 
     @Test
@@ -241,18 +290,68 @@ class AuthRepositoryTest {
     }
 
     @Test
+    fun legacyPendingWithoutPkceAndNonceIsConsumedAndRejected() = runBlocking {
+        val store = mock(SecureTokenStore::class.java)
+        val oauth = mock(OAuthClient::class.java)
+        val auth = AuthRepository(mock(SettingsStore::class.java), store, newSessions(), clients, oauth)
+        `when`(store.pendingOAuth()).thenReturn(pendingOAuth().copy(codeVerifier = null, nonce = null))
+
+        val error = auth.completeOAuth("cnbpocket://oauth/callback?code=abc&state=state-1").exceptionOrNull()
+
+        assertTrue(error is CnbException.InvalidInput)
+        assertTrue(error?.message.orEmpty().contains("重新发起登录"))
+        verify(store, times(1)).clearPendingOAuth()
+        verifyNoInteractions(oauth)
+    }
+
+    @Test
     fun usedAuthorizationCodeMapsToActionableInvalidCodeMessage() = runBlocking {
         val store = mock(SecureTokenStore::class.java)
         val oauth = mock(OAuthClient::class.java)
         val auth = AuthRepository(mock(SettingsStore::class.java), store, newSessions(), clients, oauth)
         `when`(store.pendingOAuth()).thenReturn(pendingOAuth())
-        `when`(oauth.exchange(host.webBase, "client-1", "abc")).thenAnswer { throw CnbException.Unauthorized() }
+        `when`(
+            oauth.exchange(
+                host.webBase,
+                "client-1",
+                "abc",
+                OAUTH_REDIRECT_URI,
+                "verifier-1",
+                "nonce-1",
+            ),
+        ).thenAnswer { throw CnbException.Unauthorized() }
 
         val error = auth.completeOAuth("cnbpocket://oauth/callback?code=abc&state=state-1").exceptionOrNull()
 
         assertTrue(error is CnbException.InvalidInput)
         assertTrue(error?.message.orEmpty().contains("授权码已失效"))
         verify(store, times(1)).clearPendingOAuth()
+    }
+
+    @Test
+    fun idTokenValidationFailureIsSurfacedAndDoesNotActivateSession() = runBlocking {
+        val store = mock(SecureTokenStore::class.java)
+        val oauth = mock(OAuthClient::class.java)
+        val sessions = newSessions()
+        val auth = AuthRepository(mock(SettingsStore::class.java), store, sessions, clients, oauth)
+        `when`(store.pendingOAuth()).thenReturn(pendingOAuth())
+        `when`(
+            oauth.exchange(
+                host.webBase,
+                "client-1",
+                "abc",
+                OAUTH_REDIRECT_URI,
+                "verifier-1",
+                "nonce-1",
+            ),
+        ).thenAnswer { throw CnbException.InvalidInput("身份令牌签名校验失败，请重新授权。") }
+
+        val error = auth.completeOAuth("cnbpocket://oauth/callback?code=abc&state=state-1").exceptionOrNull()
+
+        assertTrue(error is CnbException.InvalidInput)
+        assertTrue(error?.message.orEmpty().contains("身份令牌"))
+        assertNull(sessions.snapshotState.value)
+        verifyNoInteractions(clients)
     }
 
     @Test
