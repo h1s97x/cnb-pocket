@@ -9,6 +9,8 @@ import dev.h1s97x.cnbpocket.core.store.ActivityWatchStore
 import dev.h1s97x.cnbpocket.core.store.DownloadRecordStore
 import dev.h1s97x.cnbpocket.core.store.IssueDraftStore
 import dev.h1s97x.cnbpocket.core.store.PullViewedStore
+import dev.h1s97x.cnbpocket.core.store.ReadingPositionStore
+import dev.h1s97x.cnbpocket.core.store.RecentRepoStore
 import dev.h1s97x.cnbpocket.core.store.SecureTokenStore
 import dev.h1s97x.cnbpocket.core.store.SettingsStore
 import dev.h1s97x.cnbpocket.data.repo.ActivityRepository
@@ -41,11 +43,19 @@ class AppContainer(app: Application) {
     private val clients = CnbClientFactory(app, sessions, oauth)
     private val readStore = ActivityReadStore(app)
     val activityWatch = ActivityWatchStore(app)
+    val recentRepos = RecentRepoStore(app)
+    val readingPositions = ReadingPositionStore(app)
 
-    val auth = AuthRepository(settings, tokens, sessions, clients, oauth)
+    val auth = AuthRepository(
+        settings, tokens, sessions, clients, oauth,
+        clearAccountData = { hostId, username ->
+            recentRepos.clearForAccount(hostId, username)
+            readingPositions.clearForAccount(hostId, username)
+        },
+    )
     val feed = FeedRepository(clients)
     val repos = RepoRepository(clients)
-    val downloads = DownloadManager(ReleaseAssetDownloader(app, clients), DownloadRecordStore(app))
+    val downloads = DownloadManager(ReleaseAssetDownloader(app, clients), DownloadRecordStore(app), sessions)
     val activity = ActivityRepository(clients, readStore, activityWatch)
     val issueDrafts = IssueDraftStore(app)
     val pullViewed = PullViewedStore(app)

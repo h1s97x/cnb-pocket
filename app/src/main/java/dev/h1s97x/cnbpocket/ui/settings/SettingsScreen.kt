@@ -9,8 +9,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,10 +42,10 @@ import dev.h1s97x.cnbpocket.ui.theme.CnbMono
 @Composable
 fun SettingsScreen(
     auth: AuthRepository,
-    onBack: () -> Unit,
     onOpenLogin: () -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenMyIssues: () -> Unit,
     viewModel: SettingsViewModel = viewModel(factory = viewModelFactory {
         initializer { SettingsViewModel(auth) }
     }),
@@ -61,15 +61,10 @@ fun SettingsScreen(
             TopAppBar(
                 title = {
                     Text(
-                        "设置",
+                        "我的",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
                     )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
                 },
                 actions = {
                     IconButton(onClick = viewModel::refresh) {
@@ -93,7 +88,7 @@ fun SettingsScreen(
 
             SettingsGroup(title = "账号") {
                 Text(
-                    state.account?.displayName ?: "未登录",
+                    state.account?.displayName ?: auth.username() ?: "正在确认账号…",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
                 )
@@ -110,6 +105,12 @@ fun SettingsScreen(
                 )
             }
 
+            SettingsGroup(title = "工作项") {
+                TextButton(onClick = onOpenMyIssues, modifier = Modifier.fillMaxWidth()) {
+                    Text("我的 Issue", fontWeight = FontWeight.Bold)
+                }
+            }
+
             SettingsGroup(title = "实例与令牌") {
                 SettingsValue(label = "接口地址", value = state.host.apiBase)
                 SettingsValue(label = "站点地址", value = state.host.webBase)
@@ -117,7 +118,6 @@ fun SettingsScreen(
                     label = "授权方式",
                     value = if (state.usesOAuth) "OAuth · 自动续期" else "访问令牌 · 手动",
                 )
-                state.oauthClientId?.let { SettingsValue(label = "OAuth Client ID", value = it) }
                 SettingsValue(
                     label = "访问令牌",
                     value = "····${state.tokenTail ?: "未保存"}",
@@ -191,6 +191,24 @@ fun SettingsScreen(
                 }
             }
 
+            SettingsGroup(title = "阅读与隐私") {
+                Text(
+                    "README 图片不会自动加载，只显示替代文本与目标域名或仓库内路径占位；普通链接需要点击后才会交给系统浏览器打开。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    "应用内网页仅限 cnb.cool 与 docs.cnb.cool 的公开 HTTPS 页面，不注入应用令牌；离开页面时会清除 WebView 的 Cookie 与本地存储，避免残留登录态。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    "最近浏览与阅读位置按实例和账号保存在本机，退出登录时清除；HTTP 缓存位于应用私有 cacheDir，每个实例最多 10 MiB，切换账号或退出登录时清空。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
             SettingsGroup(title = "关于") {
                 TextButton(
                     onClick = onOpenAbout,
@@ -232,6 +250,38 @@ fun SettingsScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun GuestSettingsScreen(
+    onSignIn: () -> Unit,
+    onExplore: () -> Unit,
+    onOpenAbout: () -> Unit,
+) {
+    Scaffold(topBar = {
+        TopAppBar(title = { Text("我的", fontWeight = FontWeight.ExtraBold) })
+    }) { padding ->
+        Column(
+            Modifier.padding(padding).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            SettingsGroup("尚未登录") {
+                Text("先探索，也可以随时登录", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "登录后查看你的仓库、关注动态与工作项；不登录也能浏览公开项目。",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) { Text("登录 CNB") }
+                TextButton(onClick = onExplore, modifier = Modifier.fillMaxWidth()) { Text("继续探索公开项目") }
+            }
+            SettingsGroup("关于") {
+                TextButton(onClick = onOpenAbout, modifier = Modifier.fillMaxWidth()) {
+                    Text("关于与许可（隐私说明、第三方组件）", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun SettingsGroup(
     title: String,
@@ -246,6 +296,7 @@ private fun SettingsGroup(
             modifier = Modifier.padding(horizontal = 4.dp),
         )
         Card(
+            modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,

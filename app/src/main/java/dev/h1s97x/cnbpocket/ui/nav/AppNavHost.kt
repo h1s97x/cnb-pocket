@@ -5,10 +5,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
-import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dev.h1s97x.cnbpocket.AppContainer
@@ -16,27 +21,34 @@ import dev.h1s97x.cnbpocket.ui.activity.ActivityScreen
 import dev.h1s97x.cnbpocket.ui.activity.ActivityWatchScreen
 import dev.h1s97x.cnbpocket.ui.build.BuildDetailScreen
 import dev.h1s97x.cnbpocket.ui.build.BuildListScreen
-import dev.h1s97x.cnbpocket.ui.code.CodeBrowserScreen
 import dev.h1s97x.cnbpocket.ui.download.DownloadsScreen
 import dev.h1s97x.cnbpocket.ui.home.HomeScreen
+import dev.h1s97x.cnbpocket.data.repo.PublicRepoRepository
+import dev.h1s97x.cnbpocket.ui.explore.ExploreScreen
+import dev.h1s97x.cnbpocket.ui.explore.GuestExploreScreen
+import dev.h1s97x.cnbpocket.ui.explore.GuestPublicRepoScreen
+import dev.h1s97x.cnbpocket.ui.explore.PublicWebScreen
+import dev.h1s97x.cnbpocket.ui.explore.isPublicWebUrl
 import dev.h1s97x.cnbpocket.ui.login.LoginScreen
 import dev.h1s97x.cnbpocket.ui.pull.PullDetailScreen
-import dev.h1s97x.cnbpocket.ui.repository.RepositoryDetailScreen
+import dev.h1s97x.cnbpocket.ui.repository.RepositoryScreen
+import dev.h1s97x.cnbpocket.ui.repository.RepositoryTab
 import dev.h1s97x.cnbpocket.ui.release.ReleaseDetailScreen
 import dev.h1s97x.cnbpocket.ui.release.ReleaseListScreen
 import dev.h1s97x.cnbpocket.ui.settings.AboutScreen
 import dev.h1s97x.cnbpocket.ui.settings.SettingsScreen
+import dev.h1s97x.cnbpocket.ui.settings.GuestSettingsScreen
 import dev.h1s97x.cnbpocket.ui.work.IssueDetailScreen
 import dev.h1s97x.cnbpocket.ui.work.IssueEditorMode
 import dev.h1s97x.cnbpocket.ui.work.IssueEditorScreen
 import dev.h1s97x.cnbpocket.ui.work.MyIssuesScreen
-import dev.h1s97x.cnbpocket.ui.work.WorkListScreen
 import dev.h1s97x.cnbpocket.ui.work.WorkType
 
 object Route {
     const val LOGIN = "login"
     const val HOME = "home"
-    const val SETTINGS = "settings"
+    const val MINE = "mine"
+    const val EXPLORE = "explore"
     const val ACTIVITY = "activity"
     const val ACTIVITY_WATCH = "activity/watch"
     const val MY_ISSUES = "my-issues"
@@ -53,6 +65,12 @@ object Route {
     const val RELEASE_DETAIL = "repository/{repo}/releases/{releaseId}"
     const val DOWNLOADS = "downloads"
     const val ABOUT = "about"
+    const val PUBLIC_WEB = "public-web?url={url}&title={title}"
+    const val PUBLIC_REPO = "public-repo/{repo}"
+
+    fun publicWeb(url: String, title: String) = "public-web?url=${Uri.encode(url)}&title=${Uri.encode(title)}"
+
+    fun publicRepo(repo: String) = "public-repo/${Uri.encode(repo)}"
 
     /** 编辑页保存成功后，让上一个页面刷新用。 */
     const val KEY_REFRESH = "refresh"
@@ -93,51 +111,107 @@ fun AppNavHost(
     container: AppContainer,
     oauthCallback: String? = null,
     onOAuthCallbackHandled: () -> Unit = {},
+    publicRepos: PublicRepoRepository = remember { PublicRepoRepository() },
 ) {
     val session by container.sessions.session.collectAsStateWithLifecycle()
+    val snapshot by container.sessions.snapshotState.collectAsStateWithLifecycle()
+    val username = snapshot?.takeIf { it.session == session }?.tokens?.username
+    var pendingLoginTarget by rememberSaveable { mutableStateOf<String?>(null) }
 
     key(session?.generation) {
         val nav = rememberNavController()
         val activeSession = session
-
-        LaunchedEffect(oauthCallback) {
-            if (oauthCallback != null) {
-                nav.navigate(Route.LOGIN) {
-                    popUpTo(0)
-                    launchSingleTop = true
-                }
+        val startDestination = if (activeSession == null) Route.EXPLORE else Route.HOME
+        val openLogin: () -> Unit = {
+            routeForLoginReturn(nav)?.let { pendingLoginTarget = it }
+            nav.navigate(Route.LOGIN) { launchSingleTop = true }
+        }
+        val openExplore: () -> Unit = {
+            nav.navigate(Route.EXPLORE) {
+                launchSingleTop = true
+                popUpTo(startDestination) { saveState = true }
+                restoreState = true
             }
         }
 
-        NavHost(navController = nav, startDestination = if (activeSession == null) Route.LOGIN else Route.HOME) {
+        val entry by nav.currentBackStackEntryAsState()
+        LaunchedEffect(oauthCallback, entry) {
+            if (oauthCallback != null && entry != null && entry?.destination?.route != Route.LOGIN) openLogin()
+        }
+        LaunchedEffect(activeSession, entry, startDestination) {
+            val target = pendingLoginTarget ?: return@LaunchedEffect
+            if (activeSession == null || entry == null) return@LaunchedEffect
+            if (entry?.destination?.route == Route.LOGIN) return@LaunchedEffect
+            pendingLoginTarget = null
+            if (target != startDestination) {
+                runCatching { nav.navigate(target) { launchSingleTop = true } }
+            }
+        }
+
+        MainScreen(nav, startDestination = startDestination) {
             composable(Route.LOGIN) {
                 LoginScreen(
                     auth = container.auth,
+                    onBack = {
+                        pendingLoginTarget = null
+                        if (!nav.popBackStack()) {
+                            nav.navigate(startDestination) { launchSingleTop = true }
+                        }
+                    },
                     oauthCallback = oauthCallback,
                     onOAuthCallbackHandled = onOAuthCallbackHandled,
                 )
             }
-            if (activeSession != null) {
-                composable(Route.HOME) {
+            composable(Route.HOME) {
+                if (activeSession == null) {
+                    SignInPromptScreen(
+                        title = "仓库",
+                        message = "登录后查看你拥有和关注的仓库。公开项目可以先在探索中浏览。",
+                        onSignIn = openLogin,
+                        onExplore = openExplore,
+                    )
+                } else {
                     HomeScreen(
                         session = activeSession,
                         feed = container.feed,
                         auth = container.auth,
-                        onOpenSettings = { nav.navigate(Route.SETTINGS) },
                         onOpenRepo = { nav.navigate(Route.repository(it)) },
-                        onOpenActivity = { nav.navigate(Route.ACTIVITY) },
-                        onOpenMyIssues = { nav.navigate(Route.MY_ISSUES) },
+                        username = username,
+                        recentRepos = container.recentRepos,
                     )
                 }
-                composable(Route.ACTIVITY) { entry ->
-                    val refresh by entry.savedStateHandle
-                        .getStateFlow(Route.KEY_REFRESH, false)
-                        .collectAsStateWithLifecycle()
-                    ActivityScreen(
+            }
+            composable(Route.EXPLORE) {
+                if (activeSession == null) {
+                    GuestExploreScreen(
+                        onOpenPage = { url, title -> nav.navigate(Route.publicWeb(url, title)) },
+                        onOpenExample = { repo -> nav.navigate(Route.publicRepo(repo)) },
+                        onSignIn = openLogin,
+                    )
+                } else {
+                    ExploreScreen(
+                        session = activeSession,
+                        feed = container.feed,
+                        onOpenRepo = { nav.navigate(Route.repository(it)) },
+                    )
+                }
+            }
+            composable(Route.ACTIVITY) { entry ->
+                val refresh by entry.savedStateHandle
+                    .getStateFlow(Route.KEY_REFRESH, false)
+                    .collectAsStateWithLifecycle()
+                when {
+                    activeSession == null -> SignInPromptScreen(
+                        title = "动态",
+                        message = "登录后查看关注项目的更新与参与的讨论。你的关注范围和阅读记录只属于当前账号。",
+                        onSignIn = openLogin,
+                        onExplore = openExplore,
+                    )
+                    username == null -> IdentityRequiredScreen("动态", container.auth)
+                    else -> ActivityScreen(
                         session = activeSession,
                         activity = container.activity,
-                        username = container.auth.username(),
-                        onBack = { nav.popBackStack() },
+                        username = username,
                         onOpenRepo = { nav.navigate(Route.repository(it)) },
                         onOpenWork = { repo, type, number ->
                             nav.navigate(Route.workDetail(repo, type, number))
@@ -147,10 +221,58 @@ fun AppNavHost(
                         onRefreshConsumed = { entry.savedStateHandle[Route.KEY_REFRESH] = false },
                     )
                 }
+            }
+            composable(Route.MINE) {
+                if (activeSession == null) {
+                    GuestSettingsScreen(
+                        onSignIn = openLogin,
+                        onExplore = openExplore,
+                        onOpenAbout = { nav.navigate(Route.ABOUT) },
+                    )
+                } else {
+                    SettingsScreen(
+                        auth = container.auth,
+                        onOpenMyIssues = { nav.navigate(Route.MY_ISSUES) },
+                        onOpenLogin = openLogin,
+                        onOpenDownloads = { nav.navigate(Route.DOWNLOADS) },
+                        onOpenAbout = { nav.navigate(Route.ABOUT) },
+                    )
+                }
+            }
+            composable(Route.ABOUT) {
+                AboutScreen(onBack = { nav.popBackStack() })
+            }
+            composable(
+                Route.PUBLIC_WEB,
+                arguments = listOf(
+                    navArgument("url") { type = NavType.StringType },
+                    navArgument("title") { type = NavType.StringType },
+                ),
+            ) { entry ->
+                PublicWebScreen(
+                    url = entry.arguments?.getString("url").orEmpty(),
+                    title = entry.arguments?.getString("title").orEmpty(),
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable(
+                Route.PUBLIC_REPO,
+                arguments = listOf(navArgument("repo") { type = NavType.StringType }),
+            ) { entry ->
+                GuestPublicRepoScreen(
+                    repoPath = entry.arguments?.getString("repo").orEmpty(),
+                    publicRepos = publicRepos,
+                    onBack = { nav.popBackStack() },
+                    onOpenPage = { url, title ->
+                        if (isPublicWebUrl(url)) nav.navigate(Route.publicWeb(url, title))
+                    },
+                )
+            }
+            if (activeSession != null) {
                 composable(Route.ACTIVITY_WATCH) {
                     ActivityWatchScreen(
                         session = activeSession,
-                        username = container.auth.username(),
+                        username = username,
                         activity = container.activity,
                         watch = container.activityWatch,
                         onBack = { nav.popBackStack() },
@@ -170,58 +292,31 @@ fun AppNavHost(
                         },
                     )
                 }
-                composable(Route.SETTINGS) {
-                    SettingsScreen(
-                        auth = container.auth,
-                        onBack = { nav.popBackStack() },
-                        onOpenLogin = {
-                            nav.navigate(Route.LOGIN) {
-                                popUpTo(0)
-                                launchSingleTop = true
-                            }
-                        },
-                        onOpenDownloads = { nav.navigate(Route.DOWNLOADS) },
-                        onOpenAbout = { nav.navigate(Route.ABOUT) },
-                    )
-                }
-                composable(Route.ABOUT) {
-                    AboutScreen(onBack = { nav.popBackStack() })
-                }
                 composable(Route.DOWNLOADS) {
-                    DownloadsScreen(
-                        session = activeSession,
-                        username = container.auth.username(),
-                        downloads = container.downloads,
-                        onBack = { nav.popBackStack() },
-                    )
+                    if (username == null) {
+                        IdentityRequiredScreen("下载", container.auth, onBack = { nav.popBackStack() })
+                    } else {
+                        DownloadsScreen(
+                            session = activeSession,
+                            username = username,
+                            downloads = container.downloads,
+                            onBack = { nav.popBackStack() },
+                        )
+                    }
                 }
                 composable(
                     route = Route.REPOSITORY,
                     arguments = listOf(navArgument("repo") { type = NavType.StringType }),
                 ) { entry ->
                     val repo = entry.arguments?.getString("repo").orEmpty()
-                    RepositoryDetailScreen(
-                        session = activeSession,
-                        repoPath = repo,
-                        repositories = container.repos,
-                        onBack = { nav.popBackStack() },
-                        onOpenIssues = { nav.navigate(Route.workList(repo, WorkType.ISSUE)) },
-                        onOpenPulls = { nav.navigate(Route.workList(repo, WorkType.PULL)) },
-                        onOpenBuilds = { nav.navigate(Route.buildList(repo)) },
-                        onOpenReleases = { nav.navigate(Route.releaseList(repo)) },
-                        onOpenCode = { nav.navigate(Route.code(repo)) },
-                    )
+                    RepositoryRoute(nav, entry, activeSession, repo, container, RepositoryTab.OVERVIEW, username)
                 }
                 composable(
                     route = Route.CODE,
                     arguments = listOf(navArgument("repo") { type = NavType.StringType }),
                 ) { entry ->
-                    CodeBrowserScreen(
-                        session = activeSession,
-                        repoPath = entry.arguments?.getString("repo").orEmpty(),
-                        repositories = container.repos,
-                        onBack = { nav.popBackStack() },
-                    )
+                    val repo = entry.arguments?.getString("repo").orEmpty()
+                    RepositoryRoute(nav, entry, activeSession, repo, container, RepositoryTab.CODE, username)
                 }
                 composable(
                     route = Route.RELEASE_LIST,
@@ -249,7 +344,7 @@ fun AppNavHost(
                         releaseId = entry.arguments?.getString("releaseId").orEmpty(),
                         repositories = container.repos,
                         downloads = container.downloads,
-                        username = container.auth.username(),
+                        username = username,
                         onBack = { nav.popBackStack() },
                     )
                 }
@@ -262,24 +357,8 @@ fun AppNavHost(
                 ) { entry ->
                     val repo = entry.arguments?.getString("repo").orEmpty()
                     val type = WorkType.valueOf(entry.arguments?.getString("type").orEmpty())
-                    val refresh by entry.savedStateHandle
-                        .getStateFlow(Route.KEY_REFRESH, false)
-                        .collectAsStateWithLifecycle()
-                    WorkListScreen(
-                        session = activeSession,
-                        repoPath = repo,
-                        type = type,
-                        repositories = container.repos,
-                        onBack = { nav.popBackStack() },
-                        onOpenDetail = { nav.navigate(Route.workDetail(repo, type, it)) },
-                        onCreateIssue = if (type == WorkType.ISSUE) {
-                            { nav.navigate(Route.issueEditor(repo, IssueEditorMode.CREATE)) }
-                        } else {
-                            null
-                        },
-                        refresh = refresh,
-                        onRefreshConsumed = { entry.savedStateHandle[Route.KEY_REFRESH] = false },
-                    )
+                    val tab = if (type == WorkType.ISSUE) RepositoryTab.ISSUES else RepositoryTab.PULLS
+                    RepositoryRoute(nav, entry, activeSession, repo, container, tab, username)
                 }
                 composable(
                     route = Route.ISSUE_DETAIL,
@@ -391,4 +470,50 @@ fun AppNavHost(
             }
         }
     }
+}
+
+private fun routeForLoginReturn(nav: NavHostController): String? {
+    val entry = nav.currentBackStackEntry ?: return null
+    val pattern = entry.destination.route ?: return null
+    if (pattern == Route.LOGIN) return null
+    var route = pattern
+    entry.arguments?.keySet()?.forEach { key ->
+        route = route.replace("{$key}", Uri.encode(entry.arguments?.getString(key).orEmpty()))
+    }
+    return route
+}
+
+@Composable
+private fun RepositoryRoute(
+    nav: androidx.navigation.NavHostController,
+    entry: androidx.navigation.NavBackStackEntry,
+    session: dev.h1s97x.cnbpocket.core.session.CnbSession,
+    repo: String,
+    container: AppContainer,
+    initialTab: RepositoryTab,
+    username: String?,
+) {
+    LaunchedEffect(session.generation, repo, username) {
+        if (username != null) container.recentRepos.record(session.host.id, username, repo)
+    }
+    val refresh by entry.savedStateHandle
+        .getStateFlow(Route.KEY_REFRESH, false)
+        .collectAsStateWithLifecycle()
+    RepositoryScreen(
+        session = session,
+        repoPath = repo,
+        repositories = container.repos,
+        onBack = { nav.popBackStack() },
+        onOpenBuilds = { nav.navigate(Route.buildList(repo)) },
+        onOpenReleases = { nav.navigate(Route.releaseList(repo)) },
+        onOpenWorkDetail = { type, number ->
+            nav.navigate(Route.workDetail(repo, type, number))
+        },
+        onCreateIssue = { nav.navigate(Route.issueEditor(repo, IssueEditorMode.CREATE)) },
+        initialTab = initialTab,
+        refresh = refresh,
+        onRefreshConsumed = { entry.savedStateHandle[Route.KEY_REFRESH] = false },
+        username = username,
+        readingPositions = container.readingPositions,
+    )
 }
