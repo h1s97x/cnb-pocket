@@ -31,4 +31,27 @@ class CnbExceptionTest {
         assertTrue(error.isUncertainWrite)
         assertTrue(error is CnbException.Network)
     }
+
+    @Test
+    fun forbiddenExplainsMissingScopesAndHowToFix() {
+        val error = CnbException.Forbidden(
+            errmsg = "The token's authorization scope does not match this request. Missing required scopes: repo-basic-info:r",
+            requiredScope = "repo-basic-info:r",
+            traceId = "test-trace",
+        )
+        assertEquals("repo-basic-info:r", error.requiredScope)
+        assertTrue(error.message.contains("repo-basic-info:r"))
+        assertTrue(error.message.contains("个人设置 → 访问令牌"))
+        assertTrue(error.message.contains("account-engage:r"))
+    }
+
+    @Test
+    fun forbiddenIncludesAllScopesFromServerMessage() {
+        val error = CnbException.Forbidden(
+            errmsg = "Missing required scopes: repo-basic-info:r, repo-code:r",
+            requiredScope = "repo-basic-info:r",
+        )
+        assertTrue(error.message.contains("repo-basic-info:r"))
+        assertTrue(error.message.contains("repo-code:r"))
+    }
 }

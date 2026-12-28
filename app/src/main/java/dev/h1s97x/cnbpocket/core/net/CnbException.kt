@@ -21,10 +21,21 @@ sealed class CnbException(
         traceId: String? = null,
         errcode: Int? = null,
     ) : CnbException(
-        errmsg ?: "令牌权限不足${requiredScope?.let { "：需要 $it" } ?: ""}，请在 CNB 的访问令牌设置里补上授权范围。",
+        buildMessage(errmsg, requiredScope),
         traceId,
         errcode,
-    )
+    ) {
+        companion object {
+            private fun buildMessage(errmsg: String?, explicitScope: String?): String {
+                val scopes = Regex("[a-z][a-z0-9-]*:(?:r|rw)").findAll(errmsg.orEmpty())
+                    .map { it.value }.toList()
+                val missing = (listOfNotNull(explicitScope) + scopes).distinct()
+                val scopeText = missing.ifEmpty { listOf("对应授权范围") }.joinToString("、")
+                return "令牌权限不足：缺少 $scopeText。请在 CNB「个人设置 → 访问令牌」重新生成并勾选所需权限" +
+                    "（核心权限：account-profile:r、account-engage:r、repo-basic-info:r）。"
+            }
+        }
+    }
 
     class NotFound(val slug: String, traceId: String? = null) :
         CnbException("找不到 $slug（私有仓库需要对应授权范围）", traceId)

@@ -193,8 +193,18 @@ fun LoginScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TextButton(onClick = { browser.openUri(state.webBase) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("打开 CNB 网站")
+                Text(
+                    "创建令牌时请至少勾选核心权限：account-profile:r、account-engage:r、repo-basic-info:r。" +
+                        "缺少 repo-basic-info:r 会导致仓库列表与探索打不开；按需再勾 repo-code:r、repo-issue:r、" +
+                        "repo-pr:r、repo-notes:r、repo-cnb-history:r、repo-cnb-trigger:r、repo-release:r 等。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(
+                    onClick = { browser.openUri(state.webBase.trimEnd('/') + "/profile/token") },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("打开 CNB 访问令牌设置")
                 }
                 OutlinedTextField(
                     value = state.token,
