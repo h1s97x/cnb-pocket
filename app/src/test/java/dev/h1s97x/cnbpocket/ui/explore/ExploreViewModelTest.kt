@@ -3,9 +3,9 @@ package dev.h1s97x.cnbpocket.ui.explore
 import dev.h1s97x.cnbpocket.core.CnbHost
 import dev.h1s97x.cnbpocket.core.net.CnbException
 import dev.h1s97x.cnbpocket.core.session.CnbSession
-import dev.h1s97x.cnbpocket.data.model.RankLanguageList
-import dev.h1s97x.cnbpocket.data.model.RankResult
-import dev.h1s97x.cnbpocket.data.model.RepoCard
+import dev.h1s97x.cnbpocket.core.model.RankLanguageList
+import dev.h1s97x.cnbpocket.core.model.RankResult
+import dev.h1s97x.cnbpocket.core.model.RepoCard
 import dev.h1s97x.cnbpocket.data.repo.FeedRepository
 import dev.h1s97x.cnbpocket.data.repo.FeedRepository.RankPeriod.DAILY
 import dev.h1s97x.cnbpocket.data.repo.FeedRepository.RankPeriod.WEEKLY

@@ -23,9 +23,9 @@ app/src/main/java/dev/h1s97x/cnbpocket/
 │   ├── session/                SessionManager：当前实例、会话代次与失效
 │   ├── net/ApiCall.kt          cnbCall：切 IO 线程 + HTTP 错误翻译
 │   ├── net/CnbException.kt     面向用户可行动的异常（带 trace_id / 缺失 scope）
+│   ├── model/                  Api / User / RepoCard / WorkItem / Build / Release / RepoEvent（DTO 与 core/net 契约同层）
 │   └── store/                  SettingsStore / SecureTokenStore / ActivityReadStore
 ├── data/
-│   ├── model/                  Api / User / RepoCard / WorkItem / Build / Release / RepoEvent
 │   └── repo/                   Auth / Feed / Repo / Activity / ReleaseAssetDownloader
 └── ui/
     ├── UiState.kt              Loading / Failed / Ready 三态

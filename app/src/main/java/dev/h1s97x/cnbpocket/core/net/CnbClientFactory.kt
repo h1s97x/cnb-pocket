@@ -7,9 +7,10 @@ import dev.h1s97x.cnbpocket.core.CnbHost
 import dev.h1s97x.cnbpocket.core.json.CnbJson
 import dev.h1s97x.cnbpocket.core.oauth.OAuthClient
 import dev.h1s97x.cnbpocket.core.oauth.OAuthTokenManager
+import dev.h1s97x.cnbpocket.core.session.ClientInvalidator
 import dev.h1s97x.cnbpocket.core.session.CnbSession
 import dev.h1s97x.cnbpocket.core.session.SessionManager
-import dev.h1s97x.cnbpocket.data.model.CnbUser
+import dev.h1s97x.cnbpocket.core.model.CnbUser
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
@@ -25,7 +26,7 @@ class CnbClientFactory(
     context: Context,
     private val sessions: SessionManager,
     oauth: OAuthClient,
-) {
+) : ClientInvalidator {
     private class SessionClient(
         val session: CnbSession,
         val http: OkHttpClient,
@@ -35,7 +36,7 @@ class CnbClientFactory(
 
     private val clients = mutableMapOf<String, SessionClient>()
     private val cacheStore = HttpCacheStore(File(context.cacheDir, HTTP_CACHE_DIR))
-    private val authenticator = OAuthAuthenticator(sessions, OAuthTokenManager(sessions, oauth))
+    private val authenticator = OAuthAuthenticator(sessions, OAuthTokenManager(sessions, oauth, this))
 
     @Synchronized
     fun api(session: CnbSession): CnbApi = client(session, streaming = false, write = false)
@@ -78,6 +79,8 @@ class CnbClientFactory(
      * 关闭已失效会话的客户端，并清掉对应实例分区或归属变化的 HTTP 缓存，
      * 避免切换账号/退出登录后把上一个账号的缓存响应发给新账号。
      */
+    override fun invalidateClients() = invalidate()
+
     @Synchronized
     fun invalidate() {
         val obsolete = clients.filterValues { !sessions.isCurrent(it.session) }

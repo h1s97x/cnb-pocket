@@ -2,6 +2,8 @@ package dev.h1s97x.cnbpocket.ui.nav
 
 import dev.h1s97x.cnbpocket.ui.work.WorkType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CnbUrlRouterTest {
@@ -55,10 +57,14 @@ class CnbUrlRouterTest {
             "https://cnb.cool/",
             "https://cnb.cool/org/repo/-/git/raw/HEAD/README.md",
             "https://cnb.cool.evil.example/org/repo",
+            "https://сnb.cool/",
             "https://example.com/help",
         )) {
             assertEquals(url, CnbDestination.External(url), CnbUrlRouter.parse(url))
+            assertFalse(CnbUrlRouter.isOfficialCnbUrl(url))
         }
+        assertTrue(CnbUrlRouter.isOfficialCnbUrl("https://cnb.cool/org/repo"))
+        assertTrue(CnbUrlRouter.isOfficialCnbUrl("https://docs.cnb.cool/zh/"))
     }
 
     @Test
@@ -67,7 +73,7 @@ class CnbUrlRouterTest {
             "http://cnb.cool", "file:///etc/passwd", "content://cnb.cool/path",
             "javascript:alert(1)", "data:text/html,test", "intent://cnb.cool/#Intent;end",
             "mailto:test@example.com", "//cnb.cool/path", "https://www.cnb.cool/",
-            "https://other.docs.cnb.cool/", "https://cnb.cool./", "https://сnb.cool/",
+            "https://other.docs.cnb.cool/", "https://cnb.cool./",
         ).forEach { assertEquals(it, CnbDestination.Blocked, CnbUrlRouter.parse(it)) }
     }
 

@@ -20,8 +20,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.h1s97x.cnbpocket.data.model.NullTime
-import dev.h1s97x.cnbpocket.data.model.RepoCard
+import dev.h1s97x.cnbpocket.core.model.NullTime
+import dev.h1s97x.cnbpocket.core.model.RepoCard
 import dev.h1s97x.cnbpocket.ui.theme.CnbMono
 import dev.h1s97x.cnbpocket.ui.theme.LocalCnbSemanticColors
 

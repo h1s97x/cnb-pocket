@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.h1s97x.cnbpocket.core.net.CnbException
 import dev.h1s97x.cnbpocket.core.session.CnbSession
-import dev.h1s97x.cnbpocket.data.model.RepoEvent
+import dev.h1s97x.cnbpocket.core.model.RepoEvent
 import dev.h1s97x.cnbpocket.data.repo.ActivityFeed
 import dev.h1s97x.cnbpocket.data.repo.ActivityRepository
 import dev.h1s97x.cnbpocket.ui.RequestExecutor

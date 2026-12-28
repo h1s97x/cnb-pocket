@@ -7,10 +7,10 @@ import dev.h1s97x.cnbpocket.core.net.CnbException
 import dev.h1s97x.cnbpocket.core.session.CnbSession
 import dev.h1s97x.cnbpocket.core.store.ActivityReadStore
 import dev.h1s97x.cnbpocket.core.store.ActivityWatchStore
-import dev.h1s97x.cnbpocket.data.model.EventActor
-import dev.h1s97x.cnbpocket.data.model.EventRepo
-import dev.h1s97x.cnbpocket.data.model.RepoCard
-import dev.h1s97x.cnbpocket.data.model.RepoEvent
+import dev.h1s97x.cnbpocket.core.model.EventActor
+import dev.h1s97x.cnbpocket.core.model.EventRepo
+import dev.h1s97x.cnbpocket.core.model.RepoCard
+import dev.h1s97x.cnbpocket.core.model.RepoEvent
 import java.io.IOException
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CompletableDeferred

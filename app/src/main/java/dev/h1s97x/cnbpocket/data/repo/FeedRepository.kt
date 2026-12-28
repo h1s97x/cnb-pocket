@@ -3,9 +3,9 @@ package dev.h1s97x.cnbpocket.data.repo
 import dev.h1s97x.cnbpocket.core.net.CnbClientFactory
 import dev.h1s97x.cnbpocket.core.net.cnbCall
 import dev.h1s97x.cnbpocket.core.session.CnbSession
-import dev.h1s97x.cnbpocket.data.model.RankLanguageList
-import dev.h1s97x.cnbpocket.data.model.RankResult
-import dev.h1s97x.cnbpocket.data.model.RepoCard
+import dev.h1s97x.cnbpocket.core.model.RankLanguageList
+import dev.h1s97x.cnbpocket.core.model.RankResult
+import dev.h1s97x.cnbpocket.core.model.RepoCard
 
 /** M0 只读数据源：我的仓库 + 热榜。Issue/PR/流水线在 M1~M3 接入。 */
 class FeedRepository(

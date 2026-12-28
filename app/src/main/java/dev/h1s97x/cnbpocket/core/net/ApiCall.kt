@@ -1,7 +1,7 @@
 package dev.h1s97x.cnbpocket.core.net
 
 import dev.h1s97x.cnbpocket.core.json.CnbJson
-import dev.h1s97x.cnbpocket.data.model.ApiErrorBody
+import dev.h1s97x.cnbpocket.core.model.ApiErrorBody
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers

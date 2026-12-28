@@ -44,10 +44,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.h1s97x.cnbpocket.core.session.CnbSession
-import dev.h1s97x.cnbpocket.data.model.DownloadStatus
-import dev.h1s97x.cnbpocket.data.model.DownloadTask
-import dev.h1s97x.cnbpocket.data.model.Release
-import dev.h1s97x.cnbpocket.data.model.ReleaseAsset
+import dev.h1s97x.cnbpocket.core.model.DownloadStatus
+import dev.h1s97x.cnbpocket.core.model.DownloadTask
+import dev.h1s97x.cnbpocket.core.model.Release
+import dev.h1s97x.cnbpocket.core.model.ReleaseAsset
 import dev.h1s97x.cnbpocket.data.repo.DownloadManager
 import dev.h1s97x.cnbpocket.data.repo.RepoRepository
 import dev.h1s97x.cnbpocket.ui.components.AsyncContent

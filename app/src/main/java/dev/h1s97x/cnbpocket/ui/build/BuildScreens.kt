@@ -63,10 +63,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.h1s97x.cnbpocket.core.session.CnbSession
-import dev.h1s97x.cnbpocket.data.model.BuildRecord
-import dev.h1s97x.cnbpocket.data.model.BuildStageResult
-import dev.h1s97x.cnbpocket.data.model.BuildStatusResult
-import dev.h1s97x.cnbpocket.data.model.PipelineStatus
+import dev.h1s97x.cnbpocket.core.model.BuildRecord
+import dev.h1s97x.cnbpocket.core.model.BuildStageResult
+import dev.h1s97x.cnbpocket.core.model.BuildStatusResult
+import dev.h1s97x.cnbpocket.core.model.PipelineStatus
 import dev.h1s97x.cnbpocket.data.repo.RepoRepository
 import dev.h1s97x.cnbpocket.ui.components.AsyncContent
 import dev.h1s97x.cnbpocket.ui.components.DetailCard
@@ -533,7 +533,7 @@ private val LOG_MAX_HEIGHT = 420.dp
 private fun PipelineCard(
     pipeline: PipelineStatus,
     selectedStageId: String?,
-    onSelectStage: (dev.h1s97x.cnbpocket.data.model.Stage) -> Unit,
+    onSelectStage: (dev.h1s97x.cnbpocket.core.model.Stage) -> Unit,
 ) {
     DetailCard {
         Row(

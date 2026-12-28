@@ -35,11 +35,11 @@ import org.junit.Assert.assertEquals
 import dev.h1s97x.cnbpocket.core.CnbHost
 import dev.h1s97x.cnbpocket.core.net.CnbException
 import dev.h1s97x.cnbpocket.core.session.CnbSession
-import dev.h1s97x.cnbpocket.data.model.Branch
-import dev.h1s97x.cnbpocket.data.model.RepoContent
-import dev.h1s97x.cnbpocket.data.model.RepoFile
-import dev.h1s97x.cnbpocket.data.model.RepoReadme
-import dev.h1s97x.cnbpocket.data.model.TreeEntry
+import dev.h1s97x.cnbpocket.core.model.Branch
+import dev.h1s97x.cnbpocket.core.model.RepoContent
+import dev.h1s97x.cnbpocket.core.model.RepoFile
+import dev.h1s97x.cnbpocket.core.model.RepoReadme
+import dev.h1s97x.cnbpocket.core.model.TreeEntry
 import dev.h1s97x.cnbpocket.data.repo.RepoRepository
 import dev.h1s97x.cnbpocket.ui.components.markdownHeadings
 import dev.h1s97x.cnbpocket.ui.components.renderMarkdownBlocks

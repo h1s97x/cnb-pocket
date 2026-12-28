@@ -2,7 +2,7 @@ package dev.h1s97x.cnbpocket.ui.login
 
 import dev.h1s97x.cnbpocket.core.CnbHost
 import dev.h1s97x.cnbpocket.core.net.CnbException
-import dev.h1s97x.cnbpocket.data.model.CnbUser
+import dev.h1s97x.cnbpocket.core.model.CnbUser
 import dev.h1s97x.cnbpocket.data.repo.AuthRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi

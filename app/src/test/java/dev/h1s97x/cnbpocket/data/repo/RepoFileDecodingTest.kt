@@ -1,6 +1,6 @@
 package dev.h1s97x.cnbpocket.data.repo
 
-import dev.h1s97x.cnbpocket.data.model.RepoContent
+import dev.h1s97x.cnbpocket.core.model.RepoContent
 import java.util.Base64
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

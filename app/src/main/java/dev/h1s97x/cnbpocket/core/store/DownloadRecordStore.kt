@@ -2,7 +2,7 @@ package dev.h1s97x.cnbpocket.core.store
 
 import android.content.Context
 import dev.h1s97x.cnbpocket.core.json.CnbJson
-import dev.h1s97x.cnbpocket.data.model.DownloadTask
+import dev.h1s97x.cnbpocket.core.model.DownloadTask
 
 /** 下载记录落盘：重启后仍能看到历史，文件丢了也能从记录里看出来。 */
 class DownloadRecordStore(context: Context) {

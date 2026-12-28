@@ -6,8 +6,8 @@ import dev.h1s97x.cnbpocket.core.net.cnbCall
 import dev.h1s97x.cnbpocket.core.session.CnbSession
 import dev.h1s97x.cnbpocket.core.store.ActivityReadStore
 import dev.h1s97x.cnbpocket.core.store.ActivityWatchStore
-import dev.h1s97x.cnbpocket.data.model.RepoCard
-import dev.h1s97x.cnbpocket.data.model.RepoEvent
+import dev.h1s97x.cnbpocket.core.model.RepoCard
+import dev.h1s97x.cnbpocket.core.model.RepoEvent
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter

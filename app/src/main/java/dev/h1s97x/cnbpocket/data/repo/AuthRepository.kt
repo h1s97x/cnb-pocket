@@ -10,13 +10,15 @@ import dev.h1s97x.cnbpocket.core.oauth.OAuthClient
 import dev.h1s97x.cnbpocket.core.oauth.OAuthCallbackException
 import dev.h1s97x.cnbpocket.core.oauth.OAuthCallbackParser
 import dev.h1s97x.cnbpocket.core.oauth.toStoredTokens
+import dev.h1s97x.cnbpocket.core.session.ClientInvalidator
 import dev.h1s97x.cnbpocket.core.session.SessionManager
+import dev.h1s97x.cnbpocket.core.session.SessionScope
 import dev.h1s97x.cnbpocket.core.store.PendingOAuth
 import dev.h1s97x.cnbpocket.core.store.SecureTokenStore
 import dev.h1s97x.cnbpocket.core.store.SettingsStore
 import dev.h1s97x.cnbpocket.core.store.StoredTokens
-import dev.h1s97x.cnbpocket.data.model.CnbUser
-import dev.h1s97x.cnbpocket.data.model.TokenInfo
+import dev.h1s97x.cnbpocket.core.model.CnbUser
+import dev.h1s97x.cnbpocket.core.model.TokenInfo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -31,6 +33,23 @@ class AuthRepository(
     private val oauth: OAuthClient,
     private val clearAccountData: suspend (hostId: String, username: String?) -> Unit = { _, _ -> },
 ) {
+    private var scope: SessionScope = SessionScope(
+        sessions = sessions,
+        clients = object : ClientInvalidator {
+            override fun invalidateClients() = clients.invalidate()
+        },
+        clearAccountData = { hostId, username -> runCatching { clearAccountData(hostId, username) } },
+    )
+
+    constructor(
+        settings: SettingsStore,
+        tokens: SecureTokenStore,
+        scope: SessionScope,
+        clients: CnbClientFactory,
+        oauth: OAuthClient,
+    ) : this(settings, tokens, scope.sessions, clients, oauth) {
+        this.scope = scope
+    }
 
     val host: CnbHost get() = sessions.current()?.host ?: settings.host()
 
@@ -140,16 +159,9 @@ class AuthRepository(
     }
 
     suspend fun signOut() {
-        val ended = sessions.signOut()
-        val stored = ended?.tokens
+        val ended = withContext(NonCancellable) { scope.signOut() }
         tokens.clearPendingOAuth()
-        clients.invalidate()
-        val hostId = ended?.session?.host?.id
-        if (hostId != null) {
-            withContext(NonCancellable) {
-                runCatching { clearAccountData(hostId, stored?.username) }
-            }
-        }
+        val stored = ended?.tokens
         if (stored != null && stored.isOAuth) {
             val webBase = stored.oauthBaseUrl.orEmpty()
             val clientId = stored.clientId.orEmpty()
@@ -168,9 +180,8 @@ class AuthRepository(
     ): Result<CnbUser> = try {
         val user = cnbCall { clients.validateCredentials(host, candidate.accessToken) }
         currentCoroutineContext().ensureActive()
-        sessions.activate(host, candidate.copy(username = user.username), attempt)
+        scope.activate(host, candidate.copy(username = user.username), attempt)
             ?: throw CancellationException("登录请求已被替换或取消。")
-        clients.invalidate()
         Result.success(user)
     } catch (error: CancellationException) {
         throw error

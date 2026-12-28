@@ -1,4 +1,4 @@
-package dev.h1s97x.cnbpocket.data.model
+package dev.h1s97x.cnbpocket.core.model
 
 import dev.h1s97x.cnbpocket.core.json.CnbJson
 import org.junit.Assert.assertEquals

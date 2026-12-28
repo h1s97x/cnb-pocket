@@ -31,8 +31,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.h1s97x.cnbpocket.core.session.CnbSession
-import dev.h1s97x.cnbpocket.data.model.Issue
-import dev.h1s97x.cnbpocket.data.model.IssueComment
+import dev.h1s97x.cnbpocket.core.model.Issue
+import dev.h1s97x.cnbpocket.core.model.IssueComment
 import dev.h1s97x.cnbpocket.data.repo.RepoRepository
 import dev.h1s97x.cnbpocket.ui.components.AsyncContent
 import dev.h1s97x.cnbpocket.ui.components.DetailCard

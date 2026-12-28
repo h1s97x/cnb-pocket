@@ -4,6 +4,7 @@ import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFact
 import dev.h1s97x.cnbpocket.BuildConfig
 import dev.h1s97x.cnbpocket.core.json.CnbJson
 import dev.h1s97x.cnbpocket.core.net.CnbException
+import dev.h1s97x.cnbpocket.core.session.ClientInvalidator
 import dev.h1s97x.cnbpocket.core.session.SessionManager
 import dev.h1s97x.cnbpocket.core.session.SessionSnapshot
 import dev.h1s97x.cnbpocket.core.store.StoredTokens
@@ -147,21 +148,26 @@ class OAuthClient {
     }
 }
 
-class OAuthTokenManager internal constructor(
+class OAuthTokenManager private constructor(
     private val sessions: SessionManager,
     private val refreshTokens: suspend (StoredTokens) -> StoredTokens,
+    private val clients: ClientInvalidator?,
 ) {
-    constructor(sessions: SessionManager, oauth: OAuthClient) : this(sessions, { stored ->
-        oauth.refresh(
-            webBase = requireNotNull(stored.oauthBaseUrl),
-            clientId = requireNotNull(stored.clientId),
-            refreshToken = requireNotNull(stored.refreshToken),
-        ).toStoredTokens(
-            previousRefreshToken = stored.refreshToken,
-            clientId = stored.clientId,
-            oauthBaseUrl = stored.oauthBaseUrl,
-        )
-    })
+    constructor(
+        sessions: SessionManager,
+        refreshTokens: suspend (StoredTokens) -> StoredTokens,
+    ) : this(sessions, refreshTokens, null)
+
+    constructor(
+        sessions: SessionManager,
+        oauth: OAuthClient,
+    ) : this(sessions, oauthRefresh(oauth), null)
+
+    constructor(
+        sessions: SessionManager,
+        oauth: OAuthClient,
+        clients: ClientInvalidator,
+    ) : this(sessions, oauthRefresh(oauth), clients)
 
     private val mutex = Mutex()
 
@@ -175,7 +181,9 @@ class OAuthTokenManager internal constructor(
         } catch (_: CnbException.Unauthorized) {
             sessions.snapshot(current.session)?.takeIf {
                 it.tokens.accessToken == current.tokens.accessToken
-            }?.let(sessions::invalidate)
+            }?.let { failedCurrent ->
+                if (sessions.invalidate(failedCurrent)) clients?.invalidateClients()
+            }
             return@withLock null
         }
         // 账号信息可能在刷新期间落盘，但不能因此丢弃仍属于当前令牌的刷新结果。
@@ -184,6 +192,18 @@ class OAuthTokenManager internal constructor(
         val stored = latest.tokens.username?.let { refreshed.copy(username = it) } ?: refreshed
         sessions.replaceTokens(latest, stored)
     }
+}
+
+private fun oauthRefresh(oauth: OAuthClient): suspend (StoredTokens) -> StoredTokens = { stored ->
+    oauth.refresh(
+        webBase = requireNotNull(stored.oauthBaseUrl),
+        clientId = requireNotNull(stored.clientId),
+        refreshToken = requireNotNull(stored.refreshToken),
+    ).toStoredTokens(
+        previousRefreshToken = stored.refreshToken,
+        clientId = stored.clientId,
+        oauthBaseUrl = stored.oauthBaseUrl,
+    )
 }
 
 internal fun OAuthTokenResponse.toStoredTokens(

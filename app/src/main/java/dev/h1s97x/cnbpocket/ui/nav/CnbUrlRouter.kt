@@ -25,6 +25,13 @@ sealed interface CnbDestination {
  */
 object CnbUrlRouter {
 
+    /** 仅允许官方 CNB 域名用于应用内链接输入框，避免把相似域名直接交给浏览器。 */
+    fun isOfficialCnbUrl(raw: String): Boolean {
+        val uri = safeHttpsUri(raw) ?: return false
+        return uri.host.equals("cnb.cool", ignoreCase = true) ||
+            uri.host.equals("docs.cnb.cool", ignoreCase = true)
+    }
+
     fun parse(raw: String): CnbDestination {
         val uri = safeHttpsUri(raw) ?: return CnbDestination.Blocked
         if (!uri.host.equals("cnb.cool", ignoreCase = true)) return CnbDestination.External(raw)
@@ -109,7 +116,7 @@ object CnbUrlRouter {
         val decoded = runCatching { String(bytes.toByteArray(), Charsets.UTF_8) }.getOrNull() ?: return null
         return decoded.takeIf {
             it.isNotEmpty() && !it.contains('/') && !it.contains('\\') &&
-                it.none { ch -> ch.isWhitespace() || ch.isISOControl() }
+                it.none { ch -> ch.isISOControl() }
         }
     }
 }

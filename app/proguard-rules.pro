@@ -9,8 +9,8 @@
     @kotlinx.serialization.SerialName <fields>;
     @kotlinx.serialization.Transient <fields>;
 }
--keep,includedescriptorclasses class dev.h1s97x.cnbpocket.data.model.**$$serializer { *; }
--keepclassmembers class dev.h1s97x.cnbpocket.data.model.** {
+-keep,includedescriptorclasses class dev.h1s97x.cnbpocket.core.model.**$$serializer { *; }
+-keepclassmembers class dev.h1s97x.cnbpocket.core.model.** {
     *** Companion;
 }
 

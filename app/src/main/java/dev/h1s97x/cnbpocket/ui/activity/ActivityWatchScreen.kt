@@ -37,7 +37,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.h1s97x.cnbpocket.core.session.CnbSession
 import dev.h1s97x.cnbpocket.core.store.ActivityWatchStore
-import dev.h1s97x.cnbpocket.data.model.RepoCard
+import dev.h1s97x.cnbpocket.core.model.RepoCard
 import dev.h1s97x.cnbpocket.data.repo.ActivityRepository
 import dev.h1s97x.cnbpocket.ui.components.AsyncContent
 import dev.h1s97x.cnbpocket.ui.components.EmptyBox

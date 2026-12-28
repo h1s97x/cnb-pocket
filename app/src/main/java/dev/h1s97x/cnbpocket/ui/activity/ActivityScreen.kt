@@ -45,9 +45,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.h1s97x.cnbpocket.core.session.CnbSession
-import dev.h1s97x.cnbpocket.data.model.EventTargetKind
-import dev.h1s97x.cnbpocket.data.model.RepoEvent
-import dev.h1s97x.cnbpocket.data.model.target
+import dev.h1s97x.cnbpocket.core.model.EventTargetKind
+import dev.h1s97x.cnbpocket.core.model.RepoEvent
+import dev.h1s97x.cnbpocket.core.model.target
 import dev.h1s97x.cnbpocket.data.repo.ActivityRepository
 import dev.h1s97x.cnbpocket.ui.UiState
 import dev.h1s97x.cnbpocket.ui.components.AsyncContent

@@ -42,7 +42,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.h1s97x.cnbpocket.core.session.CnbSession
 import dev.h1s97x.cnbpocket.core.store.ReadingPositionStore
-import dev.h1s97x.cnbpocket.data.model.RepoReadme
+import dev.h1s97x.cnbpocket.core.model.RepoReadme
 import dev.h1s97x.cnbpocket.data.repo.RepoRepository
 import dev.h1s97x.cnbpocket.ui.UiState
 import dev.h1s97x.cnbpocket.ui.code.CodeBrowserContent

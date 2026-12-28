@@ -33,8 +33,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.h1s97x.cnbpocket.data.model.Issue
-import dev.h1s97x.cnbpocket.data.model.PullRequest
+import dev.h1s97x.cnbpocket.core.model.Issue
+import dev.h1s97x.cnbpocket.core.model.PullRequest
 import dev.h1s97x.cnbpocket.ui.components.AsyncContent
 import dev.h1s97x.cnbpocket.ui.components.EmptyBox
 import dev.h1s97x.cnbpocket.ui.components.LabelFlow

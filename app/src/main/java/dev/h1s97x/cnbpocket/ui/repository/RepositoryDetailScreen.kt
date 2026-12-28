@@ -57,7 +57,7 @@ fun RepositoryOverviewContent(
                 LabelFlow(
                     labels = repo.topics?.split(',', ' ', '\n')
                         ?.map { it.trim() }?.filter { it.isNotBlank() }?.distinct()
-                        ?.map { dev.h1s97x.cnbpocket.data.model.Label(name = it) }.orEmpty(),
+                        ?.map { dev.h1s97x.cnbpocket.core.model.Label(name = it) }.orEmpty(),
                 )
                 Text(
                     "Star ${repo.starCount} · Fork ${repo.forkCount} · 未关闭 Issue ${repo.openIssueCount}",

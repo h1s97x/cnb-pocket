@@ -28,7 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import dev.h1s97x.cnbpocket.data.model.Label
+import dev.h1s97x.cnbpocket.core.model.Label
 import dev.h1s97x.cnbpocket.ui.UiState
 import dev.h1s97x.cnbpocket.ui.theme.CnbMono
 import dev.h1s97x.cnbpocket.ui.theme.LocalCnbSemanticColors

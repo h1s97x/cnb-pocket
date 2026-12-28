@@ -49,7 +49,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.h1s97x.cnbpocket.core.session.CnbSession
 import dev.h1s97x.cnbpocket.data.repo.FeedRepository
-import dev.h1s97x.cnbpocket.ui.nav.CnbDestination
 import dev.h1s97x.cnbpocket.ui.nav.CnbUrlRouter
 import dev.h1s97x.cnbpocket.data.repo.PUBLIC_EXAMPLES
 import dev.h1s97x.cnbpocket.ui.UiState
@@ -91,9 +90,6 @@ internal fun GuestExploreScreen(
             PUBLIC_EXAMPLES.forEach { example ->
                 PublicEntry(example.title, example.description) { onOpenExample(example.repoPath) }
             }
-            PublicEntry("构建插件仓库", "原生阅读插件市场的说明与使用文档") {
-                onOpenPage("https://cnb.cool/cnb/plugins/market")
-            }
             Text(
                 "在系统浏览器打开",
                 style = MaterialTheme.typography.labelLarge,
@@ -115,10 +111,10 @@ internal fun GuestExploreScreen(
             Button(
                 onClick = {
                     val url = link.trim()
-                    if (CnbUrlRouter.parse(url) != CnbDestination.Blocked) {
+                    if (CnbUrlRouter.isOfficialCnbUrl(url)) {
                         onOpenPage(url)
                     } else {
-                        linkError = "请输入有效的 https 链接"
+                        linkError = "请输入 cnb.cool 或 docs.cnb.cool 的完整 https 链接"
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),

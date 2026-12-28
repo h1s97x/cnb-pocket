@@ -59,7 +59,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import dev.h1s97x.cnbpocket.data.model.RepoFile
+import dev.h1s97x.cnbpocket.core.model.RepoFile
 import dev.h1s97x.cnbpocket.ui.theme.CnbMono
 import java.net.URI
 import kotlinx.coroutines.launch

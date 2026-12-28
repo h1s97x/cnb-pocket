@@ -3,8 +3,8 @@ package dev.h1s97x.cnbpocket.ui.home
 import dev.h1s97x.cnbpocket.core.CnbHost
 import dev.h1s97x.cnbpocket.core.net.CnbException
 import dev.h1s97x.cnbpocket.core.session.CnbSession
-import dev.h1s97x.cnbpocket.data.model.CnbUser
-import dev.h1s97x.cnbpocket.data.model.RepoCard
+import dev.h1s97x.cnbpocket.core.model.CnbUser
+import dev.h1s97x.cnbpocket.core.model.RepoCard
 import dev.h1s97x.cnbpocket.data.repo.AuthRepository
 import dev.h1s97x.cnbpocket.data.repo.FeedRepository
 import dev.h1s97x.cnbpocket.ui.UiState

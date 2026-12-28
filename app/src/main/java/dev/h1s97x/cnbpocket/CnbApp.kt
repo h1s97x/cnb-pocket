@@ -4,6 +4,7 @@ import android.app.Application
 import dev.h1s97x.cnbpocket.core.net.CnbClientFactory
 import dev.h1s97x.cnbpocket.core.oauth.OAuthClient
 import dev.h1s97x.cnbpocket.core.session.SessionManager
+import dev.h1s97x.cnbpocket.core.session.SessionScope
 import dev.h1s97x.cnbpocket.core.store.ActivityReadStore
 import dev.h1s97x.cnbpocket.core.store.ActivityWatchStore
 import dev.h1s97x.cnbpocket.core.store.DownloadRecordStore
@@ -46,13 +47,17 @@ class AppContainer(app: Application) {
     val recentRepos = RecentRepoStore(app)
     val readingPositions = ReadingPositionStore(app)
 
-    val auth = AuthRepository(
-        settings, tokens, sessions, clients, oauth,
+    /** 会话变更、客户端/缓存失效与账号级数据清理的统一入口。 */
+    val scope = SessionScope(
+        sessions = sessions,
+        clients = clients,
         clearAccountData = { hostId, username ->
             recentRepos.clearForAccount(hostId, username)
             readingPositions.clearForAccount(hostId, username)
         },
     )
+
+    val auth = AuthRepository(settings, tokens, scope, clients, oauth)
     val feed = FeedRepository(clients)
     val repos = RepoRepository(clients)
     val downloads = DownloadManager(ReleaseAssetDownloader(app, clients), DownloadRecordStore(app), sessions)

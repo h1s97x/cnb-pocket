@@ -6,11 +6,11 @@ import dev.h1s97x.cnbpocket.core.net.CnbApi
 import dev.h1s97x.cnbpocket.core.net.CnbClientFactory
 import dev.h1s97x.cnbpocket.core.net.CnbException
 import dev.h1s97x.cnbpocket.core.session.CnbSession
-import dev.h1s97x.cnbpocket.data.model.RepoContent
-import dev.h1s97x.cnbpocket.data.model.RepoFile
-import dev.h1s97x.cnbpocket.data.model.RepoReadme
-import dev.h1s97x.cnbpocket.data.model.TreeEntry
-import dev.h1s97x.cnbpocket.data.model.readmeEntry
+import dev.h1s97x.cnbpocket.core.model.RepoContent
+import dev.h1s97x.cnbpocket.core.model.RepoFile
+import dev.h1s97x.cnbpocket.core.model.RepoReadme
+import dev.h1s97x.cnbpocket.core.model.TreeEntry
+import dev.h1s97x.cnbpocket.core.model.readmeEntry
 import java.util.Base64
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals

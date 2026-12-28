@@ -9,8 +9,8 @@ import dev.h1s97x.cnbpocket.core.net.CnbClientFactory
 import dev.h1s97x.cnbpocket.core.net.CnbException
 import dev.h1s97x.cnbpocket.core.net.cnbCall
 import dev.h1s97x.cnbpocket.core.session.CnbSession
-import dev.h1s97x.cnbpocket.data.model.ReleaseAsset
-import dev.h1s97x.cnbpocket.data.model.Verification
+import dev.h1s97x.cnbpocket.core.model.ReleaseAsset
+import dev.h1s97x.cnbpocket.core.model.Verification
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest

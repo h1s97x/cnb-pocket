@@ -3,7 +3,7 @@ package dev.h1s97x.cnbpocket.ui.release
 import dev.h1s97x.cnbpocket.core.CnbHost
 import dev.h1s97x.cnbpocket.core.net.CnbException
 import dev.h1s97x.cnbpocket.core.session.CnbSession
-import dev.h1s97x.cnbpocket.data.model.Release
+import dev.h1s97x.cnbpocket.core.model.Release
 import dev.h1s97x.cnbpocket.data.repo.RepoRepository
 import dev.h1s97x.cnbpocket.ui.UiState
 import java.io.IOException

@@ -3,7 +3,7 @@ package dev.h1s97x.cnbpocket.ui.explore
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.h1s97x.cnbpocket.core.session.CnbSession
-import dev.h1s97x.cnbpocket.data.model.RankResult
+import dev.h1s97x.cnbpocket.core.model.RankResult
 import dev.h1s97x.cnbpocket.data.repo.FeedRepository
 import dev.h1s97x.cnbpocket.ui.RequestExecutor
 import dev.h1s97x.cnbpocket.ui.UiState
