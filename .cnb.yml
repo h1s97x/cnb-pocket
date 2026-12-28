@@ -1,5 +1,24 @@
-# 最小 Android CI：单测 + Debug 构建 + 失败时上传测试报告
-# 触发：main 分支 push、Pull Request
+# 云原生开发工作区：与 CI 使用同一镜像，保证提交前可本地编译/跑单测
+$:
+  vscode:
+    - docker:
+        image: mobiledevops/android-sdk-image:37.0.0
+        volumes:
+          - main:/home/mobiledevops/.gradle:copy-on-write
+          - main:/home/mobiledevops/.m2:copy-on-write
+      env:
+        JAVA_HOME: /usr/lib/jvm/jdk-21
+        GRADLE_USER_HOME: /home/mobiledevops/.gradle
+      services:
+        - vscode
+      stages:
+        - name: 环境就绪
+          script: |
+            java -version
+            bash ./gradlew --version
+
+# Android CI 基线：单测 + Debug 构建 + 失败报告归档（签名由 CNB 平台原生验证）
+# 门禁按「基线稳定后逐个开启」推进，当前暂不启用 lintDebug 与 assembleRelease
 .android-check: &android-check
   name: android-check
   runner:
@@ -15,16 +34,26 @@
     JAVA_HOME: /usr/lib/jvm/jdk-21
     GRADLE_USER_HOME: /home/mobiledevops/.gradle
   stages:
+    # 提交签名由 CNB 平台原生验证（个人设置中的 GPG 公钥），不在 CI 中重复实现
     - name: 单元测试
       script: |
         cd "$CNB_BUILD_WORKSPACE"
         bash ./gradlew --no-daemon --console=plain :app:testDebugUnitTest
+    # 基线连续通过后再逐个开启：
+    # - name: 静态检查
+    #   script: |
+    #     cd "$CNB_BUILD_WORKSPACE"
+    #     bash ./gradlew --no-daemon --console=plain :app:lintDebug
+    # - name: Release 构建（R8）
+    #   script: |
+    #     cd "$CNB_BUILD_WORKSPACE"
+    #     bash ./gradlew --no-daemon --console=plain :app:assembleRelease
     - name: Debug 构建
       script: |
         cd "$CNB_BUILD_WORKSPACE"
         bash ./gradlew --no-daemon --console=plain :app:assembleDebug
   failStages:
-    - name: 汇总测试报告
+    - name: 汇总测试与检查报告
       script: |
         cd "$CNB_BUILD_WORKSPACE"
         rm -rf build-reports build-reports.tar.gz
@@ -36,10 +65,16 @@
           echo "commit: ${CNB_COMMIT}"
         } > build-reports/ci-failure.txt
         if [ -d app/build/reports/tests/testDebugUnitTest ]; then
-          cp -R app/build/reports/tests/testDebugUnitTest build-reports/html
+          cp -R app/build/reports/tests/testDebugUnitTest build-reports/unit-tests
         fi
         if [ -d app/build/test-results/testDebugUnitTest ]; then
-          cp -R app/build/test-results/testDebugUnitTest build-reports/xml
+          cp -R app/build/test-results/testDebugUnitTest build-reports/unit-test-xml
+        fi
+        for f in app/build/reports/lint-results-debug.html app/build/reports/lint-results-debug.xml app/build/reports/lint-results-debug.txt; do
+          if [ -f "$f" ]; then cp "$f" build-reports/; fi
+        done
+        if [ -f app/build/outputs/mapping/release/mapping.txt ]; then
+          cp app/build/outputs/mapping/release/mapping.txt build-reports/
         fi
         tar -czf build-reports.tar.gz build-reports
         ls -lh build-reports.tar.gz
