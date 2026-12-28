@@ -2,7 +2,7 @@
 
 CNB（cnb.cool）的第三方安卓客户端。参考 GitHub 移动端的信息架构，做成「自己的仓库 + 社区热榜 + Issue/PR + 流水线」的手机端入口。
 
-**当前状态：M0 骨架、M1 只读功能、M1.5 动态页与 M4 的 Releases 只读功能已写完；浏览器 OAuth 已接入，手动访问令牌保留为高级备用。会话所有权、请求取消与最新请求优先已统一；debug、release（R8）构建、41 个单元测试与 `lintDebug` 均通过（debug APK 约 15.5 MB，未签名的 release APK 约 2.2 MB）。** 已接入仓库详情、Issue/评论、PR/diff、构建历史与阶段日志、Releases 与附件下载；动态页按小时聚合最近活跃仓库的 Issue/PR/评论/评审事件，并保存本地已读状态。发布准备里不依赖签名与 OAuth 的部分已完成：自适应图标、启动页、深浅色、大字号适配、无障碍标签、隐私说明与第三方许可。OAuth 端到端仍需 CNB 审核登记的 Client ID；模拟器/真机界面验证尚未完成。手动令牌已在真机上发现并修复仓库时间解析、路径编码、榜单参数与权限提示问题，但修复后的界面尚未重新走查。
+**当前状态：M0 骨架、M1 只读功能、M1.5 动态页与 M4 的 Releases 只读功能已写完；浏览器 OAuth 已按 OIDC 接入（discovery、PKCE S256、nonce、RS256 id_token 与 JWKS 校验），手动访问令牌保留为高级备用。会话所有权、请求取消与最新请求优先已统一；debug、release（R8）构建与 `lintDebug` 均通过（debug APK 约 15.5 MB，未签名的 release APK 约 2.2 MB）。** 已接入仓库详情、Issue/评论、PR/diff、构建历史与阶段日志、Releases 与附件下载；动态页按小时聚合最近活跃仓库的 Issue/PR/评论/评审事件，并保存本地已读状态。发布准备里不依赖签名与 OAuth 的部分已完成：自适应图标、启动页、深浅色、大字号适配、无障碍标签、隐私说明与第三方许可。OAuth 端到端仍需 CNB 审核登记的 Client ID；模拟器/真机界面验证尚未完成。手动令牌已在真机上发现并修复仓库时间解析、路径编码、榜单参数与权限提示问题，但修复后的界面尚未重新走查。
 
 ---
 
@@ -60,10 +60,12 @@ sdkmanager --install "platform-tools" "platforms;android-37.0" "build-tools;36.0
 ## 3. 登录：浏览器 OAuth 优先，手动令牌备用
 
 - CNB 的 OpenAPI **所有端点都要带 token**，公开仓库榜单也一样（不带就 401 `errcode:16`）→ **没有游客模式**，首屏必须登录。
-- 首选 OAuth 授权码流程：应用跳转浏览器，用户确认 CNB 应用权限后，通过 `cnbpocket://oauth/callback` 回到应用。
-- 使用公共客户端认证方式 `none`，**APK 内不包含 Client Secret**。授权使用 256 位随机 `state`，回调时校验 scheme、host、path 和 state 后才交换 code。
-- 访问令牌有效期 8 小时，刷新令牌 180 天；接口返回 401 时自动刷新并重试一次。退出登录会尝试撤销访问令牌和刷新令牌。
-- OAuth 应用登记要 CNB 官方审核。登记时回调地址填写 `cnbpocket://oauth/callback`，审核通过后把 Client ID 填入登录页；应用会按实例记住这个非敏感配置。
+- 首选 OAuth 授权码流程（OIDC）：应用跳转浏览器，用户确认 CNB 应用权限后，通过 `cnbpocket://oauth/callback` 回到应用。
+- 接线前先读取 `${webBase}/.well-known/openid-configuration` 并校验 issuer 与端点；授权请求带 256 位随机 `state`、`nonce` 与 PKCE `code_challenge`（S256）。
+- 回调会校验 scheme、host、path、state 后立即消费待授权记录，再用 `code_verifier` 换取 token；必须返回 `id_token`，并按 JWKS 校验 RS256 签名、`iss`、`sub`、`aud`/`azp`、`exp` 与 `nonce`，校验失败不会激活会话。
+- 使用公共客户端认证方式 `none`，**APK 内不包含 Client Secret**；协议 scope 为 `openid offline_access`，实际 API 权限由 CNB 应用登记的授权范围决定。
+- 访问令牌有效期 8 小时，刷新令牌 180 天；接口返回 401 时自动刷新并重试一次。刷新与撤销端点来自 discovery，退出登录会尝试撤销访问令牌和刷新令牌。
+- OAuth 应用登记要 CNB 官方审核。登记时回调地址填写 `cnbpocket://oauth/callback`；Client ID 不由用户填写，构建时通过 `-PcnbOAuthClientId=<id>` 注入（同一实例授权成功后也会记住该非敏感配置）。
 
 OAuth 应用尚未登记时，可展开「高级」使用 `个人设置 → 访问令牌` 创建的手动令牌。两种方式共用同一套加密存储和接口层。
 
@@ -128,7 +130,7 @@ OAuth 应用尚未登记时，可展开「高级」使用 `个人设置 → 访�
 | M3 | 流水线（`.cnb.yml` 状态、`/build/logs`、stage 日志） | 只读部分 debug 构建通过，待真实令牌验证 |
 | M1.5 | 动态/通知：按小时聚合仓库事件、本地已读、跳转原生详情 | debug 构建通过，待界面与真实令牌验证 |
 | M4 | Releases 浏览与附件下载、制品库、后台同步/系统通知 | Releases 只读与附件下载 debug 构建通过，待真机验证；其余待做 |
-| M5 | 公开化：签名、release 通道、隐私说明、后台同步 | 隐私说明与第三方许可已完成；签名与 release 通道待做，OAuth 待 Client ID 审核后实测 |
+| M5 | 公开化：签名、release 通道、隐私说明、后台同步 | 隐私说明与第三方许可已完成；签名与 release 通道待做，OIDC 本地接入已完成，OAuth 待 Client ID 审核后实测 |
 
 自用阶段的判断标准：M1+M2 用一周不用回网页，就可以考虑放出来。
 
@@ -139,8 +141,8 @@ OAuth 应用尚未登记时，可展开「高级」使用 `个人设置 → 访�
 ## 8. 已知待办
 
 - 已有权限判断、时间解析、OAuth 与 Release 附件单元测试，但登录后的首页、仓库、Issue/PR、构建、Releases 与动态页仍需在模拟器/真机上走查。
-- OAuth 尚需一个 CNB 审核通过的公共应用 Client ID，才能完成真实授权、自动续期与撤销的端到端验证。
-- CNB 文档未明确说明 PKCE；当前自定义 scheme 回调通过随机 state 防伪造。公开前应优先评估 Android App Links，或采用 CNB 支持的 `private_key_jwt` 客户端认证来降低授权码被其他应用截取的风险。
+- OAuth 尚需一个 CNB 审核通过的公共应用 Client ID，才能完成真实授权、刷新与撤销的端到端验证；`openid offline_access` scope 与 CNB 返回的权限范围也待实测确认。
+- 已按 OIDC 加入 PKCE S256、nonce 与 `id_token` 签名校验；自定义 scheme 回调是否被 CNB 接受仍待审核确认，公开前应优先评估 Android App Links 或 `private_key_jwt` 客户端认证。
 - 图标、启动页、深浅色、大字号与无障碍标签只做了构建级验证，没有在真机或模拟器上看过实际效果。
 - `security-crypto` 的 `MasterKey` / `EncryptedSharedPreferences` 已标记弃用，当前仍可用；后续评估迁移方案。
 - ETag / 条件请求是否真的免配额、CNB 实际限流阈值：都还没实测（需要用户授权后拿真实令牌验证）。

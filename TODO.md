@@ -1,8 +1,9 @@
 # TODO
 
 ## OAuth 授权端到端
+- [x] OIDC 本地接入：discovery、PKCE S256、`state`/`nonce`、RS256 `id_token` 与 JWKS 校验，相关单元测试通过（未用真实 Client ID 验证）
 - [ ] CNB 官方登记申请：`cnb/feedback#5701`（https://cnb.cool/cnb/feedback/-/issues/5701）待运营管理员审核；补 < 1 MB 的 Logo PNG，并确认 `cnbpocket://oauth/callback` 自定义 URI scheme 是否按完整地址精确匹配
-- [ ] 拿到 Client ID 后执行 `-PcnbOAuthClientId=<id>` 重打 APK，完成授权、刷新、撤销的端到端验证
+- [ ] 拿到 Client ID 后执行 `-PcnbOAuthClientId=<id>` 重打 APK，完成授权、刷新、撤销的端到端验证；确认 `openid offline_access` 与实际权限范围是否符合预期
 - [ ] 若 CNB 不接受自定义 scheme，调整 Manifest intent-filter 与 `OAuthCallbackParser`
 
 ## 真机走查与问题修复
@@ -12,7 +13,7 @@
 
 ## 签名与发布
 - [ ] 配置发布签名密钥与 Release 通道（当前仅 Debug APK 已签名，Release APK 未签名）
-- [ ] 同步 README 状态描述（仍为 M0/M1、41 单测等旧数据）
+- [x] README 状态与登录说明已同步到 OIDC 接入后的当前实现
 
 ## CI 与质量门禁
 - [ ] `main` 分支保护已生效（required status checks + 1 人评审 + PR 推送 + 禁止强推/删除）；`required_commit_signatures` 服务端未生效，GPG 状态由 CNB 平台原生显示
