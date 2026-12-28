@@ -70,6 +70,7 @@ fun RepositoryScreen(
     onOpenReleases: () -> Unit,
     onOpenWorkDetail: (WorkType, String) -> Unit,
     onCreateIssue: () -> Unit,
+    onCreatePull: (() -> Unit)? = null,
     initialTab: RepositoryTab = RepositoryTab.OVERVIEW,
     refresh: Boolean = false,
     onRefreshConsumed: () -> Unit = {},
@@ -160,6 +161,12 @@ fun RepositoryScreen(
                                     text = { Text("Releases") },
                                     onClick = { moreOpen = false; onOpenReleases() },
                                 )
+                                if (onCreatePull != null) {
+                                    DropdownMenuItem(
+                                        text = { Text("创建 Pull Request") },
+                                        onClick = { moreOpen = false; onCreatePull() },
+                                    )
+                                }
                                 if (webUrl != null) {
                                     DropdownMenuItem(
                                         text = { Text("在浏览器中打开") },

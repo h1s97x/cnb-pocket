@@ -57,6 +57,7 @@ fun IssueDetailScreen(
     onEditIssue: (() -> Unit)? = null,
     onAddComment: (() -> Unit)? = null,
     onEditComment: ((String) -> Unit)? = null,
+    onOpenCollab: (() -> Unit)? = null,
     refresh: Boolean = false,
     onRefreshConsumed: () -> Unit = {},
     viewModel: IssueDetailViewModel = viewModel(factory = viewModelFactory {
@@ -82,6 +83,9 @@ fun IssueDetailScreen(
                     }
                 },
                 actions = {
+                    if (onOpenCollab != null) {
+                        androidx.compose.material3.TextButton(onClick = onOpenCollab) { Text("标签/指派") }
+                    }
                     IconButton(onClick = viewModel::refresh) {
                         Icon(Icons.Default.Refresh, contentDescription = "刷新")
                     }

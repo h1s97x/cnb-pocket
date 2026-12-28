@@ -39,6 +39,8 @@ import dev.h1s97x.cnbpocket.ui.settings.AccountInfoScreen
 import dev.h1s97x.cnbpocket.ui.settings.SettingsScreen
 import dev.h1s97x.cnbpocket.ui.settings.GuestSettingsScreen
 import dev.h1s97x.cnbpocket.ui.workspace.WorkspaceScreen
+import dev.h1s97x.cnbpocket.ui.work.CreatePullScreen
+import dev.h1s97x.cnbpocket.ui.work.IssueCollabScreen
 import dev.h1s97x.cnbpocket.ui.work.IssueDetailScreen
 import dev.h1s97x.cnbpocket.ui.work.IssueEditorMode
 import dev.h1s97x.cnbpocket.ui.work.IssueEditorScreen
@@ -67,6 +69,8 @@ object Route {
     const val DOWNLOADS = "downloads"
     const val ACCOUNT_INFO = "account-info"
     const val WORKSPACES = "workspaces"
+    const val ISSUE_COLLAB = "repository/{repo}/collab/{type}/{number}"
+    const val CREATE_PULL = "repository/{repo}/create-pull"
     const val ABOUT = "about"
     const val PUBLIC_REPO = "public-repo/{repo}"
 
@@ -323,6 +327,38 @@ fun AppNavHost(
                         onBack = { nav.popBackStack() },
                     )
                 }
+                composable(
+                    route = Route.ISSUE_COLLAB,
+                    arguments = listOf(
+                        navArgument("repo") { type = NavType.StringType },
+                        navArgument("type") { type = NavType.StringType },
+                        navArgument("number") { type = NavType.StringType },
+                    ),
+                ) { entry ->
+                    IssueCollabScreen(
+                        session = activeSession,
+                        repoPath = entry.arguments?.getString("repo").orEmpty(),
+                        number = entry.arguments?.getString("number").orEmpty(),
+                        isPull = entry.arguments?.getString("type") == "pull",
+                        collab = container.issueCollab,
+                        onBack = { nav.popBackStack() },
+                    )
+                }
+                composable(
+                    route = Route.CREATE_PULL,
+                    arguments = listOf(navArgument("repo") { type = NavType.StringType }),
+                ) { entry ->
+                    CreatePullScreen(
+                        session = activeSession,
+                        repoPath = entry.arguments?.getString("repo").orEmpty(),
+                        collab = container.issueCollab,
+                        onBack = { nav.popBackStack() },
+                        onCreated = {
+                            nav.previousBackStackEntry?.savedStateHandle?.set(Route.KEY_REFRESH, true)
+                            nav.popBackStack()
+                        },
+                    )
+                }
                 composable(Route.DOWNLOADS) {
                     if (username == null) {
                         IdentityRequiredScreen("下载", container.auth, onBack = { nav.popBackStack() })
@@ -417,6 +453,7 @@ fun AppNavHost(
                                 Route.issueEditor(repo, IssueEditorMode.EDIT_COMMENT, number, commentId),
                             )
                         },
+                        onOpenCollab = { nav.navigate("repository/${Uri.encode(repo)}/collab/issue/${Uri.encode(number)}") },
                         refresh = refresh,
                         onRefreshConsumed = { entry.savedStateHandle[Route.KEY_REFRESH] = false },
                     )
@@ -537,10 +574,11 @@ private fun RepositoryRoute(
         onBack = { nav.popBackStack() },
         onOpenBuilds = { nav.navigate(Route.buildList(repo)) },
         onOpenReleases = { nav.navigate(Route.releaseList(repo)) },
-        onOpenWorkDetail = { type, number ->
-            nav.navigate(Route.workDetail(repo, type, number))
-        },
+            onOpenWorkDetail = { type, number ->
+                nav.navigate(Route.workDetail(repo, type, number))
+            },
         onCreateIssue = { nav.navigate(Route.issueEditor(repo, IssueEditorMode.CREATE)) },
+        onCreatePull = { nav.navigate("repository/${Uri.encode(repo)}/create-pull") },
         initialTab = initialTab,
         refresh = refresh,
         onRefreshConsumed = { entry.savedStateHandle[Route.KEY_REFRESH] = false },
