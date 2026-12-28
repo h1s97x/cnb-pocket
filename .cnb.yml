@@ -1,0 +1,57 @@
+# 最小 Android CI：单测 + Debug 构建 + 失败时上传测试报告
+# 触发：main 分支 push、Pull Request
+.android-check: &android-check
+  name: android-check
+  runner:
+    tags: cnb:arch:amd64
+  docker:
+    image: mobiledevops/android-sdk-image:37.0.0
+    volumes:
+      # 缓存 Gradle 依赖和 wrapper
+      - main:/home/mobiledevops/.gradle:copy-on-write
+      # 缓存 Robolectric 首次运行下载的 android-all 依赖
+      - main:/home/mobiledevops/.m2:copy-on-write
+  env:
+    JAVA_HOME: /usr/lib/jvm/jdk-21
+    GRADLE_USER_HOME: /home/mobiledevops/.gradle
+  stages:
+    - name: 单元测试
+      script: |
+        cd "$CNB_BUILD_WORKSPACE"
+        sh ./gradlew --no-daemon --console=plain :app:testDebugUnitTest
+    - name: Debug 构建
+      script: |
+        cd "$CNB_BUILD_WORKSPACE"
+        sh ./gradlew --no-daemon --console=plain :app:assembleDebug
+  failStages:
+    - name: 汇总测试报告
+      script: |
+        cd "$CNB_BUILD_WORKSPACE"
+        rm -rf build-reports build-reports.tar.gz
+        mkdir -p build-reports
+        {
+          echo "build: ${CNB_BUILD_WEB_URL}"
+          echo "event: ${CNB_EVENT}"
+          echo "branch: ${CNB_BRANCH}"
+          echo "commit: ${CNB_COMMIT}"
+        } > build-reports/ci-failure.txt
+        if [ -d app/build/reports/tests/testDebugUnitTest ]; then
+          cp -R app/build/reports/tests/testDebugUnitTest build-reports/html
+        fi
+        if [ -d app/build/test-results/testDebugUnitTest ]; then
+          cp -R app/build/test-results/testDebugUnitTest build-reports/xml
+        fi
+        tar -czf build-reports.tar.gz build-reports
+        ls -lh build-reports.tar.gz
+    - name: 上传失败报告
+      image: cnbcool/attachments:latest
+      settings:
+        attachments:
+          - "./build-reports.tar.gz"
+        ttl: 7
+
+main:
+  push:
+    - *android-check
+  pull_request:
+    - *android-check
