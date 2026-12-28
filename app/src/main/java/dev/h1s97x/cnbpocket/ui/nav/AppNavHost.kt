@@ -26,6 +26,7 @@ import dev.h1s97x.cnbpocket.ui.build.BuildDetailScreen
 import dev.h1s97x.cnbpocket.ui.build.BuildListScreen
 import dev.h1s97x.cnbpocket.ui.download.DownloadsScreen
 import dev.h1s97x.cnbpocket.ui.home.HomeScreen
+import dev.h1s97x.cnbpocket.ui.org.OrgHubScreen
 import dev.h1s97x.cnbpocket.data.repo.PublicRepoRepository
 import dev.h1s97x.cnbpocket.ui.explore.ExploreScreen
 import dev.h1s97x.cnbpocket.ui.explore.GuestExploreScreen
@@ -73,6 +74,7 @@ object Route {
     const val DOWNLOADS = "downloads"
     const val ACCOUNT_INFO = "account-info"
     const val WORKSPACES = "workspaces"
+    const val ORG_HUB = "org-hub?slug={slug}"
     const val ISSUE_COLLAB = "repository/{repo}/collab/{type}/{number}"
     const val CREATE_PULL = "repository/{repo}/create-pull"
     const val GIT_COMMITS = "repository/{repo}/commits"
@@ -279,6 +281,7 @@ fun AppNavHost(
                         onOpenAbout = { nav.navigate(Route.ABOUT) },
                         onOpenAccountInfo = { nav.navigate(Route.ACCOUNT_INFO) },
                         onOpenWorkspaces = { nav.navigate(Route.WORKSPACES) },
+                        onOpenOrgHub = { slug -> nav.navigate("org-hub?slug=${Uri.encode(slug)}") },
                     )
                 }
             }
@@ -410,6 +413,17 @@ fun AppNavHost(
                         Modifier.fillMaxSize(),
                         contentAlignment = androidx.compose.ui.Alignment.Center,
                     ) { androidx.compose.material3.CircularProgressIndicator() }
+                }
+                composable(
+                    route = Route.ORG_HUB,
+                    arguments = listOf(navArgument("slug") { type = NavType.StringType; defaultValue = "" }),
+                ) { entry ->
+                    OrgHubScreen(
+                        session = activeSession,
+                        orgs = container.orgs,
+                        initialSlug = entry.arguments?.getString("slug").orEmpty(),
+                        onBack = { nav.popBackStack() },
+                    )
                 }
                 composable(Route.DOWNLOADS) {
                     if (username == null) {

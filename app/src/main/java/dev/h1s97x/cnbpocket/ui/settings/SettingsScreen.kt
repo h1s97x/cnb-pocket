@@ -48,6 +48,7 @@ fun SettingsScreen(
     onOpenMyIssues: () -> Unit,
     onOpenAccountInfo: () -> Unit,
     onOpenWorkspaces: () -> Unit,
+    onOpenOrgHub: (String) -> Unit,
     viewModel: SettingsViewModel = viewModel(factory = viewModelFactory {
         initializer { SettingsViewModel(auth) }
     }),
@@ -185,6 +186,12 @@ fun SettingsScreen(
                 }
                 TextButton(onClick = onOpenAccountInfo, modifier = Modifier.fillMaxWidth()) {
                     Text("账号与授权（邮箱 / GPG / 权限范围）", fontWeight = FontWeight.Bold)
+                }
+                TextButton(
+                    onClick = { onOpenOrgHub(state.account?.username.orEmpty()) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("组织、成员、制品库与任务集", fontWeight = FontWeight.Bold)
                 }
             }
 
