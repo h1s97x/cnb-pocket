@@ -38,6 +38,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.h1s97x.cnbpocket.core.session.CnbSession
+import dev.h1s97x.cnbpocket.data.repo.GeneratedInsightRepository
 import dev.h1s97x.cnbpocket.data.repo.GeneratedOrgRepository
 import dev.h1s97x.cnbpocket.ui.RequestExecutor
 import dev.h1s97x.cnbpocket.ui.UiState
@@ -57,6 +58,7 @@ data class OrgHubData(
 class OrgHubViewModel(
     private val session: CnbSession,
     private val orgs: GeneratedOrgRepository,
+    private val insights: GeneratedInsightRepository,
 ) : ViewModel() {
     private val requests = RequestExecutor(viewModelScope)
     private val _state = MutableStateFlow<UiState<OrgHubData>>(UiState.Loading)
@@ -75,7 +77,14 @@ class OrgHubViewModel(
                         val packages = if (key.contains('/')) orgs.packages(session, key).mapNotNull { it.name } else emptyList()
                         OrgHubData(registries = registries, packages = packages)
                     }
-                    else -> OrgHubData(missions = orgs.missions(session, key).mapNotNull { it.path ?: it.name })
+                    3 -> OrgHubData(missions = orgs.missions(session, key).mapNotNull { it.path ?: it.name })
+                    else -> OrgHubData(
+                        groups = insights.quota(session, key) +
+                            (if (key.contains('/')) insights.security(session, key) else emptyList()) +
+                            insights.runners(session, key) +
+                            insights.searchPublic(session, key).take(10) +
+                            insights.calendar(session, key).takeLast(10),
+                    )
                 }
             },
             onResult = { _state.value = it.toUiState() },
@@ -83,17 +92,18 @@ class OrgHubViewModel(
     }
 }
 
-private val TABS = listOf("组织", "成员", "制品库", "任务集")
+private val TABS = listOf("组织", "成员", "制品库", "任务集", "平台信息")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun OrgHubScreen(
     session: CnbSession,
     orgs: GeneratedOrgRepository,
+    insights: GeneratedInsightRepository,
     initialSlug: String,
     onBack: () -> Unit,
     viewModel: OrgHubViewModel = viewModel(factory = viewModelFactory {
-        initializer { OrgHubViewModel(session, orgs) }
+        initializer { OrgHubViewModel(session, orgs, insights) }
     }),
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -133,7 +143,8 @@ internal fun OrgHubScreen(
                     0 -> data.groups
                     1 -> data.members
                     2 -> data.registries + data.packages
-                    else -> data.missions
+                    3 -> data.missions
+                    else -> data.groups
                 }
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),

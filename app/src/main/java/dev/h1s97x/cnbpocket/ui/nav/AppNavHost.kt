@@ -421,6 +421,7 @@ fun AppNavHost(
                     OrgHubScreen(
                         session = activeSession,
                         orgs = container.orgs,
+                        insights = container.insights,
                         initialSlug = entry.arguments?.getString("slug").orEmpty(),
                         onBack = { nav.popBackStack() },
                     )
