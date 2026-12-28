@@ -138,7 +138,7 @@ class CodeBrowserViewModel(
         if (entry.isDirectory) openDirectory(entry.path) else openFile(entry.path)
     }
 
-    /** 面包屑可直接跳到任意祖先目录；当前目录下打开文件时只收起文件，保留目录状态和位置。 */
+    /** 跳转到指定祖先目录；仅收起当前文件，保留目录状态与滚动位置。 */
     fun openDirectory(path: String) {
         val current = _state.value
         if (path == current.path) {
@@ -170,7 +170,7 @@ class CodeBrowserViewModel(
         openLinkInRef(_state.value.ref, path, isDirectory)
     }
 
-    /** Markdown 相对链接的原生跳转入口；目录链接若按文件返回会回退为目录加载。 */
+    /** 处理 Markdown 相对链接跳转；目录链接以目录模式打开。 */
     fun openLinkInRef(ref: String?, path: String, isDirectory: Boolean) {
         val clean = path.trim('/')
         if (isDirectory || clean.isEmpty()) {
@@ -195,7 +195,7 @@ class CodeBrowserViewModel(
         _state.update { it.copy(filePath = null, file = null, fileRefreshError = null) }
     }
 
-    /** 返回 true 表示页面内已消费这次返回。 */
+    /** @return true 表示返回事件已在页面内消费。 */
     fun goUp(): Boolean {
         val current = _state.value
         if (current.file != null) {

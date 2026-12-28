@@ -1,10 +1,9 @@
 package dev.h1s97x.cnbpocket.core.net
 
 /**
- * 把 HTTP 错误翻译成用户能行动的文案。
+ * 面向用户的可行动错误。
  *
- * CNB 的 403 大多是「访问令牌没勾这个授权范围」，所以 [Forbidden] 要带上 scope，
- * 引导用户去补权限，而不是只报「没权限」。
+ * CNB 403 通常表示缺少授权范围，[Forbidden] 需携带缺失 scope 以引导补权。
  */
 sealed class CnbException(
     override val message: String,
@@ -43,23 +42,17 @@ sealed class CnbException(
     class Network(cause: Throwable) :
         CnbException("网络不可用或连接失败，请检查网络后重试。", cause = cause)
 
-    /** 还没发出请求就被拦下：表单填错、本地状态不对。与网络错误共用一套展示。 */
+    /** 请求发出前的本地校验失败，与网络错误共用展示方式。 */
     class InvalidInput(reason: String) : CnbException(reason)
 
-    /**
-     * 服务端已响应但响应体解析不了。
-     * 写入场景下请求可能已经生效，必须按「结果未知」处理，不能和 [InvalidInput] 混为一谈。
-     */
+    /** 响应解析失败；写请求可能已生效，按「结果未知」处理，不归入 [InvalidInput]。 */
     class Unreadable(traceId: String? = null) :
         CnbException("CNB 返回的数据格式与接口文档不一致，请重试或更新应用。", traceId)
 
     val traceHint: String? get() = traceId?.let { "trace: $it" }
 }
 
-/**
- * 写请求结果未知：请求可能已经生效，不能自动重发。
- * 明确被拒（401/403/404/429、其他 4xx、本地校验）才算失败。
- */
+/** 写请求结果未知，不得自动重发；仅明确拒绝（4xx 等）与本地校验属于失败。 */
 val Throwable.isUncertainWrite: Boolean
     get() = when (this) {
         is CnbException.Network, is CnbException.Unreadable -> true

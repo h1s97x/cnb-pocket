@@ -173,7 +173,7 @@ class BuildDetailViewModel(
         _state.update { it.copy(logQuery = query) }
     }
 
-    /** 选中第一个失败阶段并加载它的日志；没有失败阶段时返回 false。 */
+    /** 定位首个失败阶段并加载其日志。 */
     fun locateFailure(): Boolean {
         val build = (_state.value.build as? UiState.Ready)?.value ?: return false
         val hit = build.pipelinesStatus.entries.firstNotNullOfOrNull { (key, pipeline) ->

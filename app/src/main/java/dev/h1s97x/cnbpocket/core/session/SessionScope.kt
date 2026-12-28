@@ -4,15 +4,12 @@ import dev.h1s97x.cnbpocket.core.CnbHost
 import dev.h1s97x.cnbpocket.core.store.StoredTokens
 import kotlinx.coroutines.flow.StateFlow
 
-/** 由网络层实现：会话身份变化后回收旧客户端与 HTTP 缓存分区。 */
+/** 网络层实现：会话身份变化时回收客户端与 HTTP 缓存分区。 */
 interface ClientInvalidator {
     fun invalidateClients()
 }
 
-/**
- * 会话作用域：把「会话状态变更 → 客户端/缓存失效 → 账号数据清理」收敛到同一入口。
- * 所有会改变会话身份的操作都应经由此处，避免调用方遗漏客户端失效或本地数据清理。
- */
+/** 会话变更、客户端/缓存失效与账号数据清理的统一协调入口。 */
 class SessionScope(
     val sessions: SessionManager,
     private val clients: ClientInvalidator? = null,

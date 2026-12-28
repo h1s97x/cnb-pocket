@@ -65,7 +65,7 @@ class SecureTokenStore(context: Context) {
 
     @SuppressLint("ApplySharedPref")
     fun savePendingOAuth(pending: PendingOAuth) {
-        // 浏览器会立即切走，state 必须先落盘，避免进程回收后无法完成回调。
+        // 浏览器跳转前必须落盘 state，防止进程回收导致回调无法校验。
         prefs.edit().putString(KEY_PENDING_OAUTH, CnbJson.encodeToString(pending)).commit()
     }
 

@@ -108,7 +108,7 @@ class IssueEditorViewModel(
         }
     }
 
-    /** 用户已回到页面核对、确认没有提交成功时才允许重发。 */
+    /** 用户核对并确认未提交成功后，清除结果未知状态以允许重发。 */
     fun retryAfterCheck() {
         if (!_state.value.uncertain) return
         _state.update { it.copy(uncertain = false, error = null) }

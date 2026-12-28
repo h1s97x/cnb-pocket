@@ -35,7 +35,7 @@ class ReleaseAssetDownloader(
         "cnb-releases",
     )
 
-    /** 按实例 / 账号 / 仓库分目录，换账号不会看到也不会覆盖别人的文件。 */
+    /** 按实例、账号、仓库隔离下载目录，防止跨账号访问或覆盖。 */
     fun directory(hostId: String, username: String, repoPath: String): File =
         File(File(File(root, safeSegment(hostId)), safeSegment(username)), safeSegment(repoPath))
 
@@ -44,16 +44,13 @@ class ReleaseAssetDownloader(
         return StatFs(existing.absolutePath).availableBytes
     }
 
-    /** 进程被杀留下的 .part 永远不算完成文件，启动时直接清掉。 */
+    /** 清理进程中断遗留的 `.part` 临时文件，不视为有效下载。 */
     fun purgePartials() {
         if (!root.exists()) return
         root.walkTopDown().filter { it.isFile && it.name.endsWith(".part") }.forEach { it.delete() }
     }
 
-    /**
-     * 先写临时文件，校验通过才改名成正式文件；
-     * 中途失败、取消或校验不一致都会把残包删掉。
-     */
+    /** 写入临时文件并在校验通过后改名；失败、取消或校验不一致时删除残包。 */
     suspend fun download(
         session: CnbSession,
         directory: File,

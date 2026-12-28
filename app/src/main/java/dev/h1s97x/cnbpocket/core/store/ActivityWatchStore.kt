@@ -2,10 +2,7 @@ package dev.h1s97x.cnbpocket.core.store
 
 import android.content.Context
 
-/**
- * 动态关注的仓库。没配置过等于「我参与的和星标的全部」，
- * 配置成空集等于一个都不扫，两种状态必须能区分。
- */
+/** 动态关注范围：未配置表示扫描全部来源，空集表示不扫描，两者语义不同。 */
 class ActivityWatchStore(context: Context) {
 
     private val prefs = context.getSharedPreferences("cnb_activity_watch", Context.MODE_PRIVATE)

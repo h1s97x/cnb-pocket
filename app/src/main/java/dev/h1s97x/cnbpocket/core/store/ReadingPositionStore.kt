@@ -15,10 +15,7 @@ data class ReadingPosition(
     val updatedAt: Long,
 )
 
-/**
- * 目录/文件阅读位置，按 (实例, 账号, 仓库, 分支/提交, 路径) 隔离并限制每个账号的记录总数。
- * 无法确认账号归属时既不读也不写，避免跨账号串数据。
- */
+/** 按实例、账号、仓库、分支/提交与路径隔离阅读位置；账号归属不明时不读写。 */
 class ReadingPositionStore(context: Context) {
 
     private val prefs: SharedPreferences =

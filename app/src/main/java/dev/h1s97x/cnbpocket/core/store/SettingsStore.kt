@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import dev.h1s97x.cnbpocket.core.CnbHost
 
-/** 非敏感偏好（实例地址）。令牌走 [SecureTokenStore]，不要放这里。 */
+/** 非敏感偏好设置；令牌由 [SecureTokenStore] 管理。 */
 class SettingsStore(context: Context) {
 
     private val prefs: SharedPreferences =

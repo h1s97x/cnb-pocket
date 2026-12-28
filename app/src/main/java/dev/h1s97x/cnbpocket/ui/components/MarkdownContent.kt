@@ -187,10 +187,7 @@ private fun stripInlineMarkdown(text: String): String {
     return value
 }
 
-/**
- * 把 Markdown 里的相对路径解析成仓库内路径；只接受仓库内相对路径或根路径，
- * 协议链接、锚点和越过仓库根的路径返回 null。
- */
+/** 将 Markdown 相对路径解析为仓库内路径；协议链接、锚点与越界路径返回 null。 */
 fun resolveRepoMarkdownTarget(raw: String, documentPath: String): RepoMarkdownTarget? {
     val trimmed = raw.trim()
     if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith("//")) return null
@@ -690,7 +687,7 @@ private fun isTableRow(line: String): Boolean = line.startsWith("|") && line.cou
 private fun isTableSeparator(line: String): Boolean =
     line.startsWith("|") && line.contains('-') && line.all { it == '|' || it == '-' || it == ':' || it == ' ' }
 
-/** 只放行 http/https：javascript、file、content、intent 一律当成纯文本。 */
+/** 仅放行 http/https 链接，其余协议按纯文本处理。 */
 fun resolveMarkdownLink(raw: String, baseUrl: String?): String? {
     val trimmed = raw.trim()
     if (trimmed.isEmpty() || trimmed.startsWith("#")) return null
@@ -703,10 +700,7 @@ fun resolveMarkdownLink(raw: String, baseUrl: String?): String? {
     return absolute.takeIf { it.startsWith("http://") || it.startsWith("https://") }
 }
 
-/**
- * README 图片不自动下载，统一渲染成文字占位：显示替代文本，以及目标域名或仓库内路径。
- * 这样既不会触发第三方请求，也不会把注入的远程图片地址当链接打开。
- */
+/** 图片不自动下载，渲染为含替代文本与目标地址的文字占位，避免第三方请求与链接注入。 */
 internal fun markdownImagePlaceholder(
     label: String,
     raw: String,

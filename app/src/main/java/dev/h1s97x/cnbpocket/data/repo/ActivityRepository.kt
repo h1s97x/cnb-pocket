@@ -104,12 +104,7 @@ class ActivityRepository(
         }
     }
 
-    /**
-     * 历史小时窗口只拉一次，刷新时只补当前小时和缺口，
-     * 所以「加载更早」不会把已经看过的窗口重扫一遍。
-     *
-     * 配置了关注范围时只扫关注的仓库，不依赖候选列表（候选来源失败也不影响动态）。
-     */
+    /** 按小时增量扫描动态：历史窗口只拉取一次，刷新仅补当前小时与缺口；配置关注范围时只扫指定仓库。 */
     suspend fun feed(session: CnbSession, username: String?, hours: Int): ActivityFeed =
         feedProgress(session, username, hours).last()
 

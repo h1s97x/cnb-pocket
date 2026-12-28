@@ -61,7 +61,7 @@ data class PostPullReviewForm(
     @SerialName("work_mode") val workMode: Boolean = false,
 )
 
-/** 故意不带 force：绕过分支保护只能在网页端由所有者或管理员操作。 */
+/** 不包含 force 参数：绕过分支保护仅限网页端由所有者或管理员操作。 */
 @Serializable
 data class MergePullForm(
     @SerialName("merge_style") val mergeStyle: String,

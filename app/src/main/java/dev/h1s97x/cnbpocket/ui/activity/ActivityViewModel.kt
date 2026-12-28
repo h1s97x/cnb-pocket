@@ -76,7 +76,7 @@ class ActivityViewModel(
         if (next != _state.value.hours) load(next)
     }
 
-    /** 离开页面时停掉还在飞的扫描；已完成的仓库窗口仍在仓库缓存里，回来不用重扫。 */
+    /** 离开页面时取消在途扫描；已完成的仓库窗口保留在缓存中。 */
     fun onScreenLeft() {
         if (!loadInFlight) return
         requests.cancel()
@@ -85,7 +85,7 @@ class ActivityViewModel(
         _state.update { it.copy(loadingEarlier = false, scanning = false) }
     }
 
-    /** 上次离开时把扫描取消掉了的话，回到页面要重新发起，补齐未完成的结果。 */
+    /** 返回页面时补扫上次被取消的动态窗口。 */
     fun ensureLoaded() {
         if (!loadInFlight && (resumePending || _state.value.entries is UiState.Loading)) {
             resumePending = false

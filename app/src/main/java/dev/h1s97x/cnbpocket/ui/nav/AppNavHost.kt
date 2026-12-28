@@ -68,7 +68,7 @@ object Route {
 
     fun publicRepo(repo: String) = "public-repo/${Uri.encode(repo)}"
 
-    /** 编辑页保存成功后，让上一个页面刷新用。 */
+    /** 编辑页保存成功后通知上一页刷新的 savedStateHandle 键。 */
     const val KEY_REFRESH = "refresh"
 
     fun repository(repo: String) = "repository/${Uri.encode(repo)}"

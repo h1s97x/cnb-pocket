@@ -47,7 +47,7 @@ interface CnbApi {
     @GET("user/token/introspect")
     suspend fun tokenInfo(): TokenInfo
 
-    /** 分页统一是 `page` + `page_size`（后端 clamp 到 10..100），没有 cursor。 */
+    /** 分页使用 `page` + `page_size`（后端限制 10..100），无 cursor。 */
     @GET("user/repos")
     suspend fun myRepos(
         @Query("page") page: Int = 1,
@@ -93,7 +93,7 @@ interface CnbApi {
         @Query("order_by") orderBy: String = "-updated_at",
     ): List<Issue>
 
-    /** 跨仓库的「我创建的 / 分配给我的」Issue，返回体带 repo 字段。 */
+    /** 查询跨仓库的「我创建的 / 分配给我的」Issue；响应包含所属仓库字段。 */
     @GET("user/issues")
     suspend fun myIssues(
         @Query("page") page: Int = 1,
@@ -210,7 +210,7 @@ interface CnbApi {
         @Query("page_size") pageSize: Int = 30,
     ): List<PullReview>
 
-    /** 成功时只回 201 和空体，所以拿原始响应自己判状态码。 */
+    /** 成功仅返回 201 与空体，需调用方按状态码判断。 */
     @POST("{repo}/-/pulls/{number}/reviews")
     suspend fun createPullReview(
         @Path("repo", encoded = true) repo: String,

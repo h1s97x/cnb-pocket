@@ -186,7 +186,7 @@ class OAuthTokenManager private constructor(
             }
             return@withLock null
         }
-        // 账号信息可能在刷新期间落盘，但不能因此丢弃仍属于当前令牌的刷新结果。
+        // 刷新期间可能落盘用户名，但不能因此丢弃仍属于当前令牌的刷新结果。
         val latest = sessions.snapshot(current.session) ?: return@withLock null
         if (latest.tokens.accessToken != current.tokens.accessToken) return@withLock latest
         val stored = latest.tokens.username?.let { refreshed.copy(username = it) } ?: refreshed

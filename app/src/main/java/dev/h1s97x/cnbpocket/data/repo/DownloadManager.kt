@@ -20,10 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/**
- * 下载任务归应用作用域所有：离开详情页、进程内切页面都不会中断，
- * 只有用户取消或应用退出才会停。
- */
+/** 应用作用域的下载调度：页面切换不中断任务，仅用户取消或应用退出时停止。 */
 class DownloadManager(
     private val downloader: ReleaseAssetDownloader,
     private val records: DownloadRecordStore,

@@ -11,10 +11,7 @@ data class RecentRepo(
     val visitedAt: Long,
 )
 
-/**
- * 最近浏览过的仓库，按 (实例, 账号) 隔离。只存仓库路径与时间，不含令牌或其他凭据。
- * 旧版本没有按账号分区的记录无法确认归属，不做迁移。
- */
+/** 按实例与账号隔离的最近浏览仓库；仅存路径与时间，不迁移无法确认归属的旧记录。 */
 class RecentRepoStore(context: Context) {
 
     private val prefs: SharedPreferences =

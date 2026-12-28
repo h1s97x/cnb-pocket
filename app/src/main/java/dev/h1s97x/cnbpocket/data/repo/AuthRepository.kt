@@ -93,7 +93,7 @@ class AuthRepository(
             if ((error as? OAuthCallbackException)?.consumePending != false) tokens.clearPendingOAuth()
             return Result.failure(CnbException.InvalidInput(error.message ?: "授权回调无效"))
         }
-        // 授权码只能用一次：state 校验通过后立刻消费待授权记录，同一个回调不能重放。
+        // 授权码单次有效：state 校验后立即消费待授权记录，防止回调重放。
         tokens.clearPendingOAuth()
         val host = runCatching { CnbHost.custom(pending.apiBase, pending.webBase) }
             .getOrElse {

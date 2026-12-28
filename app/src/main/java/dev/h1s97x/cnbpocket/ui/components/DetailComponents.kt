@@ -33,7 +33,7 @@ import dev.h1s97x.cnbpocket.ui.UiState
 import dev.h1s97x.cnbpocket.ui.theme.CnbMono
 import dev.h1s97x.cnbpocket.ui.theme.LocalCnbSemanticColors
 
-/** 顶栏高度固定，标题区字号缩放封顶，系统大字号下两行标题才不会被裁掉。 */
+/** 固定顶栏高度并限制标题字号缩放，避免大字号下两行标题被裁切。 */
 @Composable
 fun TopBarTitle(title: String, subtitle: String? = null) {
     val density = LocalDensity.current
@@ -237,7 +237,7 @@ fun DetailCard(
     }
 }
 
-/** 写请求结果未知时的提示：必须用户核对后手动重发。 */
+/** 写请求结果未知时的提示，要求用户核对后手动重发。 */
 @Composable
 fun UncertainBanner(
     error: String?,

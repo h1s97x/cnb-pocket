@@ -75,7 +75,7 @@ data class PullDetailUiState(
     val mergeUncertain: Boolean = false,
 )
 
-/** 合并被挡住时给一句能行动的解释；没有阻塞时返回 null。 */
+/** @return 合并受阻时的可行动说明；无阻塞时返回 null。 */
 fun blockedReason(pull: PullRequest): String? = when {
     pull.isMerged || pull.state == "merged" -> null
     pull.isWip -> "这是 WIP（草稿）状态，先在网页端取消 WIP 再合并。"

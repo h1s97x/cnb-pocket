@@ -300,7 +300,7 @@ internal fun openDownload(context: Context, uri: Uri, mimeType: String) {
     }
 }
 
-/** 导出走系统文件选择器，由用户决定存到哪里；复制失败只提示，不动原文件。 */
+/** 通过系统文件选择器导出附件；复制失败仅提示，不修改原文件。 */
 @Composable
 internal fun rememberExporter(): (DownloadTask) -> Unit {
     val context = LocalContext.current

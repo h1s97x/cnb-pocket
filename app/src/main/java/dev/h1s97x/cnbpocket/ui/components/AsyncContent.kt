@@ -20,10 +20,7 @@ import androidx.compose.ui.unit.dp
 import dev.h1s97x.cnbpocket.core.net.CnbException
 import dev.h1s97x.cnbpocket.ui.UiState
 
-/**
- * 所有网络内容共用这套三态渲染：错误必须带重试，
- * 因为 CNB 的 429/网络错误都是可恢复的，不该让用户杀掉 App 重来。
- */
+/** 统一三态渲染；失败态必须提供重试，CNB 429 与网络错误均可恢复。 */
 @Composable
 fun <T> AsyncContent(
     state: UiState<T>,

@@ -10,10 +10,9 @@ import kotlinx.serialization.SerializationException
 import retrofit2.HttpException
 
 /**
- * 统一的调用出口：切到 IO 线程，并把 HTTP 异常换成 [CnbException]。
+ * 在 IO 线程执行 API 调用，并将 HTTP 异常转换为 [CnbException]。
  *
- * CNB 未在文档里公开限流数值，所以这里只做「错误分类 + 退避提示」，
- * 等实测到 ETag / 限流行为后再补缓存策略。
+ * 仅做错误分类与退避提示；CNB 未公开限流数值，暂不实现条件缓存。
  */
 suspend fun <T> cnbCall(block: suspend () -> T): T = withContext(Dispatchers.IO) {
     try {

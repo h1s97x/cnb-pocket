@@ -44,11 +44,11 @@ class CnbClientFactory(
     @Synchronized
     fun downloadApi(session: CnbSession): CnbApi = client(session, streaming = true, write = false)
 
-    /** 写操作用：关掉连接失败重试与重定向，避免 POST 被自动重放造成重复提交。 */
+    /** 写请求客户端：禁用连接重试与重定向，防止 POST 被重放。 */
     @Synchronized
     fun writeApi(session: CnbSession): CnbApi = client(session, streaming = false, write = true)
 
-    /** 清空所有实例的 HTTP 缓存，并丢弃仍引用旧缓存对象的客户端（下次请求会重新创建）。 */
+    /** 清空全部实例的 HTTP 缓存并丢弃关联客户端。 */
     @Synchronized
     fun clearCaches() {
         val cachedClients = clients.filterValues { it.usesCache }
@@ -75,10 +75,7 @@ class CnbClientFactory(
         }
     }
 
-    /**
-     * 关闭已失效会话的客户端，并清掉对应实例分区或归属变化的 HTTP 缓存，
-     * 避免切换账号/退出登录后把上一个账号的缓存响应发给新账号。
-     */
+    /** 回收失效会话的客户端与缓存分区，防止切换账号后读取上一账号的响应。 */
     override fun invalidateClients() = invalidate()
 
     @Synchronized
@@ -183,17 +180,14 @@ private const val CACHE_PARTITION_PREFIX = "host-"
 private const val CACHE_OWNER_SUFFIX = ".owner"
 private const val CACHE_PARTITION_HASH_LENGTH = 16
 
-/** 缓存分区名只由 hostId 决定，避免把含 `/`、`:` 的实例地址直接当目录名。 */
+/** 仅按 hostId 生成分区名，避免实例地址中的 `/`、`:` 进入文件路径。 */
 internal fun httpCachePartitionName(hostId: String): String =
     CACHE_PARTITION_PREFIX + sha256Hex(hostId).take(CACHE_PARTITION_HASH_LENGTH)
 
 internal fun httpCachePartitionDir(root: File, hostId: String): File =
     File(root, httpCachePartitionName(hostId))
 
-/**
- * 缓存归属标记：用户名已知时用用户名，否则退化为访问令牌的不可逆摘要，
- * 不把原始令牌写到磁盘。
- */
+/** 生成缓存归属标记：优先用户名，否则使用访问令牌的不可逆摘要，禁止写入原始令牌。 */
 internal fun httpCacheOwner(username: String?, accessToken: String): String {
     val user = username?.trim()?.takeIf { it.isNotEmpty() }
     if (user != null) return "user:$user"
@@ -216,10 +210,7 @@ internal class HttpCacheStore(
         cleanupLegacyEntries()
     }
 
-/**
- * 按 hostId 分区的 OkHttp 缓存目录，并用归属标记保证同一实例下换账号后
- * 不会读到上一个账号的缓存。仅 cacheDir 下的 HTTP 响应，不存令牌。
- */
+/** 按 hostId 与归属标记隔离的 OkHttp 缓存，仅保存 HTTP 响应，不保存令牌。 */
     @Synchronized
     fun cacheFor(hostId: String, owner: String): Cache {
         reconcile(hostId, owner)
@@ -231,8 +222,9 @@ internal class HttpCacheStore(
     }
 
     /**
-     * 确保该实例的缓存分区只属于 owner；归属未知或变化时先清空分区。
-     * @return 是否清掉了原有分区/客户端应视为失效
+     * 确保实例缓存分区归属 owner，归属变化时清空分区。
+     *
+     * @return 是否清空了原有分区，调用方应据此丢弃关联客户端
      */
     @Synchronized
     fun reconcile(hostId: String, owner: String): Boolean {

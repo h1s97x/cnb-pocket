@@ -16,14 +16,14 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 
-/** CNB 的错误体是 `{errcode, errmsg}`，与 GitHub 的 `{message}` 不同。 */
+/** CNB 错误体为 `errcode`/`errmsg`，非 GitHub 的 `message`。 */
 @Serializable
 data class ApiErrorBody(
     @SerialName("errcode") val errcode: Int? = null,
     @SerialName("errmsg") val errmsg: String? = null,
 )
 
-/** CNB 的 NullTime 在仓库列表里是字符串，在详情里是对象，两种都兼容。 */
+/** 兼容 NullTime 的两种形态：列表返回字符串，详情返回对象。 */
 @Serializable(with = NullTimeSerializer::class)
 data class NullTime(
     @SerialName("time") val time: String? = null,

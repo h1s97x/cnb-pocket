@@ -53,7 +53,7 @@ class RepoRepository(
         api(session).issues(repo = repo, state = state, page = page, pageSize = pageSize)
     }
 
-    /** 跨仓库的「我创建的 / 分配给我的」Issue。 */
+    /** 查询跨仓库的「我创建的 / 分配给我的」Issue。 */
     suspend fun myIssues(
         session: CnbSession,
         filter: String = "assigned",
@@ -68,10 +68,7 @@ class RepoRepository(
         writeApi(session).createIssue(repo, PostIssueForm(title = title, body = body))
     }
 
-    /**
-     * CNB 要求 state 与 state_reason 同时给出或同时省略，
-     * 只给一个会被服务端拒绝，所以这里提前拦下。
-     */
+    /** state 与 state_reason 必须同时给出或同时省略，否则服务端拒绝。 */
     suspend fun updateIssue(
         session: CnbSession,
         repo: String,
@@ -205,7 +202,7 @@ class RepoRepository(
         }
     }
 
-    /** 不传 force：绕过分支保护只能在网页端由仓库所有者或管理员操作。 */
+    /** 合并 PR 时不传 force，绕过分支保护需由所有者在网页端操作。 */
     suspend fun mergePull(
         session: CnbSession,
         repo: String,
@@ -231,7 +228,7 @@ class RepoRepository(
         api(session).buildStatus(repo = repo, sn = sn)
     }
 
-    /** 状态接口不带分支和提交，只能回历史里按构建号找；找不到就返回 null。 */
+    /** 按构建号回溯历史记录；状态接口不含分支与提交信息。 */
     suspend fun buildRecord(session: CnbSession, repo: String, sn: String): BuildRecord? {
         repeat(BUILD_RECORD_PAGES) { index ->
             val records = buildHistory(session, repo, index + 1, BUILD_PAGE_SIZE).data
@@ -261,7 +258,7 @@ class RepoRepository(
         api(session).branches(repo = repo, page = page, pageSize = pageSize, query = query)
     }
 
-    /** path 为空表示仓库根目录。 */
+    /** @param path 为空表示仓库根目录。 */
     suspend fun contents(
         session: CnbSession,
         repo: String,
@@ -282,7 +279,7 @@ class RepoRepository(
         decodeRepoFile(api(session).pathContents(repo, encodePath(path), ref))
     }
 
-    /** file_path 是通配路径段：保留斜杠、逐段编码，否则空格等字符会让 URL 解析失败。 */
+    /** file_path 为通配路径段：保留斜杠并逐段编码，避免空格等字符破坏 URL。 */
     private fun encodePath(path: String): String =
         path.split('/').filter { it.isNotEmpty() }.joinToString("/") { Uri.encode(it) }
 

@@ -36,10 +36,7 @@ internal fun publicRawUrl(repoPath: String, path: String): String =
         .build()
         .toString()
 
-/**
- * 游客原生阅读：只抓白名单公开仓库的 README，使用不带凭据、不带 Cookie 的独立客户端，
- * 不会携带应用访问令牌。
- */
+/** 游客公开仓库阅读：使用无凭据、无 Cookie 的独立客户端，仅抓取白名单仓库的 README。 */
 class PublicRepoRepository internal constructor(
     private val load: suspend (String) -> String,
 ) {

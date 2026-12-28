@@ -6,7 +6,7 @@ data class DiffLine(val type: DiffLineType, val text: String)
 
 data class DiffHunk(val header: String, val lines: List<DiffLine>)
 
-/** 只保留 @@ 之后的差异块；补丁头（--- / +++）和 "\ No newline" 行不渲染。 */
+/** 解析 @@ 之后的差异块，忽略补丁头与 "\ No newline" 行。 */
 fun parsePatch(patch: String): List<DiffHunk> {
     val hunks = mutableListOf<DiffHunk>()
     var header: String? = null

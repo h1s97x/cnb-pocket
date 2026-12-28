@@ -23,10 +23,7 @@ data class SettingsUiState(
     val error: CnbException? = null,
 )
 
-/**
- * 设置页承担一件在 CNB 上特别重要的事：把令牌的授权范围摊开给用户看。
- * 缺 scope 时接口是 403 而不是 401，不看这里根本猜不到原因。
- */
+/** 展示令牌授权范围；CNB 缺少 scope 时返回 403 而非 401。 */
 class SettingsViewModel(private val auth: AuthRepository) : ViewModel() {
 
     private val _state = MutableStateFlow(SettingsUiState(host = auth.host))

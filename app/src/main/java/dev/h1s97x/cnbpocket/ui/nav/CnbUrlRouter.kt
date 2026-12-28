@@ -4,7 +4,7 @@ import dev.h1s97x.cnbpocket.ui.work.WorkType
 import java.io.ByteArrayOutputStream
 import java.net.URI
 
-/** 从 CNB 链接解析出的目标：原生目的地、系统浏览器外链，或不安全链接。 */
+/** CNB 链接解析结果：原生路由、系统浏览器外链或无效链接。 */
 sealed interface CnbDestination {
     data class Repo(val repo: String) : CnbDestination
     data class WorkList(val repo: String, val type: WorkType) : CnbDestination
@@ -19,13 +19,10 @@ sealed interface CnbDestination {
     data object Blocked : CnbDestination
 }
 
-/**
- * 把 CNB 业务链接映射为原生路由，文档站与其他 HTTPS 链接交给系统浏览器。
- * 只接受标准 HTTPS（默认端口、无 userinfo、无控制字符/危险转义）。
- */
+/** 将 CNB 业务链接映射为原生路由；文档站与其他 HTTPS 链接交给系统浏览器。 */
 object CnbUrlRouter {
 
-    /** 仅允许官方 CNB 域名用于应用内链接输入框，避免把相似域名直接交给浏览器。 */
+    /** 校验链接是否属于官方 CNB 域名，用于限制应用内链接输入框。 */
     fun isOfficialCnbUrl(raw: String): Boolean {
         val uri = safeHttpsUri(raw) ?: return false
         return uri.host.equals("cnb.cool", ignoreCase = true) ||

@@ -89,7 +89,7 @@ class HomeViewModel(
         loadRepos(reset = true)
     }
 
-    /** 搜索只在服务端支持的范围内生效；Star 列表没有搜索接口。 */
+    /** 搜索仅作用于服务端支持的仓库范围；Star 列表无搜索接口。 */
     fun onQueryChange(query: String) {
         if (_state.value.scope == RepoScope.STAR) return
         if (query == _state.value.query) return

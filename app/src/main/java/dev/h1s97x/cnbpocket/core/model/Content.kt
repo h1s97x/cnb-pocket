@@ -67,7 +67,7 @@ data class PostIssueForm(
     @SerialName("body") val body: String? = null,
 )
 
-/** 部分更新：null 字段不会被编码，CNB 只改给出的字段。 */
+/** 部分更新表单：null 字段不编码，仅提交显式给出的字段。 */
 @Serializable
 data class PatchIssueForm(
     @SerialName("title") val title: String? = null,
