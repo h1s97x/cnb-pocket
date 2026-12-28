@@ -19,7 +19,11 @@ plugins {
 
 android {
     namespace = "dev.h1s97x.cnbpocket"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 0
+        }
+    }
 
     defaultConfig {
         applicationId = "dev.h1s97x.cnbpocket"
